@@ -6,8 +6,8 @@ local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
--- Bildnummer nach dem Hochladen von bilder/Hintergrundbild.png
-local IMAGE = ""
+-- bilder/Hintergrundbild.png, bei Roblox hochgeladen
+local IMAGE = "rbxassetid://96065399343981"
 local MIN_SECONDS, MAX_SECONDS = 3, 20
 
 local player = Players.LocalPlayer
@@ -19,13 +19,19 @@ gui.ResetOnSpawn = false
 
 local back = Instance.new("CanvasGroup")
 back.Size = UDim2.fromScale(1, 1)
-back.BackgroundColor3 = Color3.new(1, 1, 1)
+back.BackgroundTransparency = 1
 back.BorderSizePixel = 0
 back.Parent = gui
+-- eigener Rahmen für den Verlauf, auf der Gruppe würde er auch das Bild einfärben
+local backdrop = Instance.new("Frame")
+backdrop.Size = UDim2.fromScale(1, 1)
+backdrop.BackgroundColor3 = Color3.new(1, 1, 1)
+backdrop.BorderSizePixel = 0
+backdrop.Parent = back
 local sky = Instance.new("UIGradient")
 sky.Rotation = 90
 sky.Color = ColorSequence.new(Color3.fromRGB(22, 14, 74), Color3.fromRGB(150, 50, 190))
-sky.Parent = back
+sky.Parent = backdrop
 
 if IMAGE == "" then
 	local title = Instance.new("TextLabel")
