@@ -13,10 +13,10 @@ local STAIR_X = 14 -- Treppen laufen von -14 bis 14
 local LANES = { -ROOM - 4.5, -ROOM - 13.5 } -- ungerade Treppen vorne, gerade hinten
 
 local FLOORS = {
-	{ carpet = Color3.fromRGB(28, 26, 92), accent = Theme.pink, name = "VIDEOSPIELE" },
-	{ carpet = Color3.fromRGB(12, 62, 104), accent = Theme.cyan, name = "AIRHOCKEY & TANZ" },
-	{ carpet = Color3.fromRGB(84, 20, 72), accent = Theme.green, name = "RENNEN & FLIPPER" },
-	{ carpet = Color3.fromRGB(36, 18, 84), accent = Theme.goldLight, name = "GALAXIE-LOUNGE" },
+	{ carpet = Color3.fromRGB(48, 44, 150), accent = Theme.pink, name = "VIDEOSPIELE" },
+	{ carpet = Color3.fromRGB(20, 92, 150), accent = Theme.cyan, name = "AIRHOCKEY & TANZ" },
+	{ carpet = Color3.fromRGB(122, 32, 104), accent = Theme.green, name = "RENNEN & FLIPPER" },
+	{ carpet = Color3.fromRGB(62, 34, 138), accent = Theme.goldLight, name = "GALAXIE-LOUNGE" },
 }
 local CONFETTI = { Theme.pink, Theme.cyan, Theme.goldLight, Theme.green, Color3.fromRGB(255, 130, 60) }
 
@@ -374,6 +374,11 @@ function Building.board(cf: CFrame, height: number): (Part, { TextLabel })
 	return anchor, { name, stats }
 end
 
+-- Schilder hängen an einem geraden Anker: der Versatz dreht sich sonst mit dem gekippten Zylinder mit
+local function signAnchor(m: Model, cf: CFrame, height: number): BasePart
+	return Kit.box(m, cf * CFrame.new(0, height, 0), Vector3.new(0.2, 0.2, 0.2), Theme.night, { Transparency = 1, CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false, Name = "Schildanker" })
+end
+
 -- Kaufplatte mit Leuchtring und Preiskarte
 function Building.pad(cf: CFrame, name: string, price: string, hint: string?, icon: string): (Model, BasePart)
 	local m = Kit.model("Kaufplatte")
@@ -384,7 +389,6 @@ function Building.pad(cf: CFrame, name: string, price: string, hint: string?, ic
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Preis"
 	gui.Size = UDim2.fromScale(8.5, 4.2)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 4.6, 0)
 	gui.MaxDistance = 90
 	gui.LightInfluence = 0
 	local card = Kit.frame(gui, Color3.new(1, 1, 1), UDim2.fromScale(0.02, 0.02), UDim2.fromScale(0.96, 0.96), 0.14)
@@ -397,7 +401,7 @@ function Building.pad(cf: CFrame, name: string, price: string, hint: string?, ic
 	local tag = Kit.frame(card, Color3.new(1, 1, 1), UDim2.fromScale(0.08, 0.6), UDim2.fromScale(0.84, 0.32), 0.4)
 	Kit.gradient(tag, Color3.fromRGB(120, 240, 150), Color3.fromRGB(36, 160, 84))
 	Kit.stroke(Kit.label(tag, price, Theme.white, UDim2.fromScale(0.05, 0.08), UDim2.fromScale(0.9, 0.84)), Color3.fromRGB(16, 80, 44), 1.5)
-	gui.Parent = plate
+	gui.Parent = signAnchor(m, cf, 4.4)
 	return m, plate
 end
 
@@ -406,11 +410,10 @@ function Building.preview(cf: CFrame, name: string, price: string, icon: string)
 	local m = Kit.model("Vorschau")
 	local ghost = { Transparency = 0.55, CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false }
 	Kit.cylinder(m, cf * CFrame.new(0, 0.1, 0), 0.2, 4.4, Theme.silver, ghost)
-	local plate = Kit.cylinder(m, cf * CFrame.new(0, 0.14, 0), 0.2, 3.8, Theme.night, ghost)
+	Kit.cylinder(m, cf * CFrame.new(0, 0.14, 0), 0.2, 3.8, Theme.night, ghost)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Preis"
 	gui.Size = UDim2.fromScale(5.4, 1.9)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 2.6, 0)
 	gui.MaxDistance = 60
 	gui.LightInfluence = 0
 	local card = Kit.frame(gui, Theme.night, UDim2.fromScale(0.02, 0.04), UDim2.fromScale(0.96, 0.92), 0.24)
@@ -419,7 +422,7 @@ function Building.preview(cf: CFrame, name: string, price: string, icon: string)
 	Kit.label(card, icon, Theme.white, UDim2.fromScale(0.03, 0.14), UDim2.fromScale(0.2, 0.72))
 	Kit.label(card, name, Theme.white, UDim2.fromScale(0.25, 0.08), UDim2.fromScale(0.71, 0.4))
 	Kit.label(card, "🔒 " .. price, Theme.goldLight, UDim2.fromScale(0.25, 0.5), UDim2.fromScale(0.71, 0.42))
-	gui.Parent = plate
+	gui.Parent = signAnchor(m, cf, 2.7)
 	return m
 end
 
@@ -427,18 +430,17 @@ end
 function Building.marker(cf: CFrame, text: string): Model
 	local m = Kit.model("Fahrziel")
 	local soft = Kit.with(Kit.Neon, { Transparency = 0.45, CanTouch = false, CanQuery = false })
-	local ring = Kit.cylinder(m, cf * CFrame.new(0, 0.2, 0), 0.3, 18, Theme.goldLight, Kit.with(soft, { Name = "Ziel" }))
+	Kit.cylinder(m, cf * CFrame.new(0, 0.2, 0), 0.3, 18, Theme.goldLight, Kit.with(soft, { Name = "Ziel" }))
 	Kit.cylinder(m, cf * CFrame.new(0, 9, 0), 18, 16, Theme.gold, Kit.with(soft, { Transparency = 0.88 }))
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Fahrschild"
 	gui.Size = UDim2.new(0, 210, 0, 44)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 13, 0)
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
 	local card = Kit.frame(gui, Color3.new(1, 1, 1), UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 0.3)
 	Kit.gradient(card, Theme.plumLight, Theme.night)
 	Kit.label(card, text, Theme.goldLight, UDim2.fromScale(0.06, 0.18), UDim2.fromScale(0.88, 0.64))
-	gui.Parent = ring
+	gui.Parent = signAnchor(m, cf, 13)
 	return m
 end
 

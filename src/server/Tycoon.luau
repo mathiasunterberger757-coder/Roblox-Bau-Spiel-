@@ -226,7 +226,7 @@ function Tycoon.refreshPrompt(self: Tycoon, station: Station)
 	local level = self:level(station.id)
 	local cost = Economy.upgradeCost(station.id, level)
 	station.prompt.Enabled = cost ~= nil
-	station.prompt.ObjectText = `{station.info.name} (Stufe {level})`
+	station.prompt.ObjectText = `{station.item.name} (Stufe {level})`
 	if cost then
 		station.prompt.ActionText = `Verbessern: {Format.money(cost)}`
 		station.tag.Text = `⬆ Stufe {level + 1}: {Format.money(cost)}`
@@ -459,7 +459,7 @@ function Tycoon.upgrade(self: Tycoon, id: string): boolean
 	self:refreshStation(station)
 	self:refreshPrompt(station)
 	self:publish()
-	self.hooks.notify("kauf", `{station.info.name} ist jetzt Stufe {level + 1}!`)
+	self.hooks.notify("kauf", `{station.item.name} ist jetzt Stufe {level + 1}!`)
 	return true
 end
 

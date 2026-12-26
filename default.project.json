@@ -36,14 +36,14 @@
         "Brightness": 1.8,
         "ExposureCompensation": 0.2,
         "Ambient": [
-          0.5,
-          0.46,
-          0.54
+          0.66,
+          0.62,
+          0.72
         ],
         "OutdoorAmbient": [
-          0.52,
-          0.48,
-          0.6
+          0.6,
+          0.56,
+          0.68
         ],
         "EnvironmentDiffuseScale": 0.8,
         "EnvironmentSpecularScale": 1,
@@ -83,8 +83,8 @@
       "Farben": {
         "$className": "ColorCorrectionEffect",
         "$properties": {
-          "Contrast": 0.08,
-          "Saturation": 0.12,
+          "Contrast": 0.01,
+          "Saturation": 0.08,
           "TintColor": [
             1,
             0.99,

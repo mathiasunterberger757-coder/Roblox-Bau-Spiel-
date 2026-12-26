@@ -146,16 +146,16 @@ local GAME, CROWN, UP, STAR = "🕹️", "👑", "🏢", "⭐"
 -- Reihenfolge = empfohlene Kaufreihenfolge
 Config.Items = {
 	-- Etage 1: Videospiele
-	{ id = "arcade1", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 50, x = -25, z = -9 },
-	{ id = "arcade2", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 100, requires = "arcade1", x = 25, z = -9 },
-	{ id = "arcade3", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 250, requires = "arcade2", x = -25, z = -18 },
+	{ id = "arcade1", icon = GAME, name = "Sternenjäger", kind = "station", station = "arcade", price = 50, x = -25, z = -9 },
+	{ id = "arcade2", icon = GAME, name = "Turbo Rallye", kind = "station", station = "arcade", price = 100, requires = "arcade1", x = 25, z = -9 },
+	{ id = "arcade3", icon = GAME, name = "Monster Mix", kind = "station", station = "arcade", price = 250, requires = "arcade2", x = -25, z = -18 },
 	{ id = "billboard", icon = "📣", name = "Werbetafel", kind = "decor", price = 400, requires = "arcade3", x = 26, z = 23, padX = 14, padZ = 22, guestFactor = 0.75, hint = "Mehr Gäste" },
-	{ id = "arcade4", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 600, requires = "arcade3", x = 25, z = -18 },
-	{ id = "arcade5", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 800, requires = "arcade4", x = -25, z = -27 },
+	{ id = "arcade4", icon = GAME, name = "Dino Sprung", kind = "station", station = "arcade", price = 600, requires = "arcade3", x = 25, z = -18 },
+	{ id = "arcade5", icon = GAME, name = "Block Party", kind = "station", station = "arcade", price = 800, requires = "arcade4", x = -25, z = -27 },
 	{ id = "cashier", icon = "💵", name = "Kassierer", kind = "decor", price = 1000, requires = "arcade4", x = 13, z = -2.6, padX = 11, padZ = -8, hint = "Sammelt automatisch ein" },
-	{ id = "arcade6", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 1300, requires = "arcade5", x = 25, z = -27 },
-	{ id = "arcade7", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 1600, requires = "arcade6", x = -25, z = -36 },
-	{ id = "arcade8", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 2000, requires = "arcade7", x = 25, z = -36 },
+	{ id = "arcade6", icon = GAME, name = "Ninja Lauf", kind = "station", station = "arcade", price = 1300, requires = "arcade5", x = 25, z = -27 },
+	{ id = "arcade7", icon = GAME, name = "Tiefsee", kind = "station", station = "arcade", price = 1600, requires = "arcade6", x = -25, z = -36 },
+	{ id = "arcade8", icon = GAME, name = "Robo Boxen", kind = "station", station = "arcade", price = 2000, requires = "arcade7", x = 25, z = -36 },
 
 	-- Etage 2: Airhockey und Tanzen
 	{ id = "floor2", icon = UP, name = "2. Etage", kind = "floor", price = 2500, requires = "arcade8", x = 0, z = -32, hint = "Airhockey und Tanzen" },

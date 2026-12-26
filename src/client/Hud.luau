@@ -273,6 +273,20 @@ end
 
 function Hud.toast(kind: string, text: string)
 	local isError = kind == "fehler"
+	-- höchstens drei Meldungen zugleich, die älteste macht Platz
+	local oldest: GuiObject? = nil
+	local shown = 0
+	for _, child in toastFrame:GetChildren() do
+		if child:IsA("GuiObject") then
+			shown += 1
+			if not oldest or child.LayoutOrder < oldest.LayoutOrder then
+				oldest = child
+			end
+		end
+	end
+	if oldest and shown >= 3 then
+		oldest:Destroy()
+	end
 	local toast = frame(toastFrame, UDim2.fromOffset(400, if #text > 42 then 62 else 46), UDim2.fromScale(0, 0), PURE, UDim.new(0, 14))
 	toast.LayoutOrder = math.floor(os.clock() * 100)
 	gradient(toast, if isError then Color3.fromRGB(150, 34, 58) else Color3.fromRGB(70, 56, 168), Theme.night, 60)
