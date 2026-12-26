@@ -1,5 +1,5 @@
 --!strict
--- Das Casinogebäude: 1 bis 4 Etagen, Glasfront, Treppenhaus und Lift.
+-- Das Gebäude der Arcade: 1 bis 4 Etagen, Glasfront, Treppenhaus und Lift.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Theme = require(Shared.Theme)
@@ -13,34 +13,75 @@ local STAIR_X = 14 -- Treppen laufen von -14 bis 14
 local LANES = { -ROOM - 4.5, -ROOM - 13.5 } -- ungerade Treppen vorne, gerade hinten
 
 local FLOORS = {
-	{ carpet = Color3.fromRGB(150, 24, 46), accent = Theme.pink, name = "AUTOMATEN" },
-	{ carpet = Color3.fromRGB(20, 110, 88), accent = Theme.cyan, name = "ROULETTE & WÜRFEL" },
-	{ carpet = Color3.fromRGB(40, 66, 156), accent = Theme.pink, name = "KARTENTISCHE" },
-	{ carpet = Color3.fromRGB(110, 48, 160), accent = Theme.goldLight, name = "VIP-LOUNGE" },
+	{ carpet = Color3.fromRGB(28, 26, 92), accent = Theme.pink, name = "VIDEOSPIELE" },
+	{ carpet = Color3.fromRGB(12, 62, 104), accent = Theme.cyan, name = "AIRHOCKEY & TANZ" },
+	{ carpet = Color3.fromRGB(84, 20, 72), accent = Theme.green, name = "RENNEN & FLIPPER" },
+	{ carpet = Color3.fromRGB(36, 18, 84), accent = Theme.goldLight, name = "GALAXIE-LOUNGE" },
+}
+local CONFETTI = { Theme.pink, Theme.cyan, Theme.goldLight, Theme.green, Color3.fromRGB(255, 130, 60) }
+
+local POSTERS = {
+	{ "🚀", "STERNENJÄGER" }, { "🏎️", "TURBO RALLYE" }, { "👻", "MONSTER MIX" }, { "🦖", "DINO SPRUNG" },
+	{ "🥷", "NINJA LAUF" }, { "🐙", "TIEFSEE" }, { "🤖", "ROBO BOXEN" }, { "🐲", "LEGENDE" },
 }
 
 function Building.height(floors: number): number
 	return floors * H
 end
 
-local function chandelier(m: Model, cf: CFrame)
-	Kit.cylinder(m, cf * CFrame.new(0, -0.9, 0), 1.8, 0.2, Theme.gold, Kit.with(Kit.Metal, { CanCollide = false }))
-	Kit.cylinder(m, cf * CFrame.new(0, -1.9, 0), 0.35, 5, Theme.gold, Kit.with(Kit.Metal, { CanCollide = false }))
-	Kit.cylinder(m, cf * CFrame.new(0, -2.5, 0), 0.3, 3, Theme.gold, Kit.with(Kit.Metal, { CanCollide = false }))
-	local core = Kit.ball(m, cf * CFrame.new(0, -3.1, 0), 1.3, Theme.warm, Kit.Neon)
-	Kit.light(core, Theme.lamp, 34, 0.75)
-	for i = 0, 7 do
-		local a = i * math.pi / 4
-		Kit.ball(m, cf * CFrame.new(math.cos(a) * 2.3, -2.4, math.sin(a) * 2.3), 0.6, Theme.warm, Kit.Neon)
+-- Ringleuchte aus Neonröhren
+local function ringLamp(m: Model, cf: CFrame, color: Color3)
+	for _, x in { -2.2, 2.2 } do
+		Kit.cylinder(m, cf * CFrame.new(x, -0.9, 0), 1.8, 0.1, Theme.silver, Kit.with(Kit.Metal, { CanCollide = false }))
 	end
+	local sides = 12
+	for ring, radius in { 3.4, 2 } do
+		for i = 0, sides - 1 do
+			local a = i * math.pi * 2 / sides
+			Kit.box(m, cf * CFrame.new(0, -1.3 - ring * 0.5, 0) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, radius), Vector3.new(radius * 0.54, 0.26, 0.26), if ring == 1 then color else Theme.warm, Kit.Neon)
+		end
+	end
+	local core = Kit.cylinder(m, cf * CFrame.new(0, -2.1, 0), 0.3, 1.6, Theme.warm, Kit.Neon)
+	Kit.light(core, Theme.lamp, 34, 0.75)
 end
 
-local function picture(m: Model, cf: CFrame, text: string, color: Color3)
-	Kit.box(m, cf, Vector3.new(4.6, 5.4, 0.3), Theme.gold, Kit.Metal)
-	local canvas = Kit.box(m, cf * CFrame.new(0, 0, -0.12), Vector3.new(4, 4.8, 0.2), Theme.night)
+-- Spielplakat im Leuchtrahmen
+local function poster(m: Model, cf: CFrame, icon: string, title: string, color: Color3)
+	Kit.box(m, cf, Vector3.new(4.9, 6.3, 0.2), color, Kit.Neon)
+	Kit.box(m, cf * CFrame.new(0, 0, -0.08), Vector3.new(4.6, 6, 0.2), Theme.black, Kit.Metal)
+	local canvas = Kit.box(m, cf * CFrame.new(0, 0, -0.16), Vector3.new(4.2, 5.6, 0.2), Theme.night)
 	local gui = Kit.surface(canvas, Enum.NormalId.Front, 30)
 	Kit.gradient(Kit.frame(gui, Color3.new(1, 1, 1), UDim2.fromScale(0, 0), UDim2.fromScale(1, 1)), color, Theme.night, 60)
-	Kit.goldText(gui, text, UDim2.fromScale(0.1, 0.15), UDim2.fromScale(0.8, 0.7))
+	for i = 1, 6 do
+		Kit.frame(gui, Color3.new(1, 1, 1), UDim2.fromScale((i * 0.31) % 0.9 + 0.04, (i * 0.17) % 0.66 + 0.05), UDim2.fromOffset(4, 4))
+	end
+	Kit.label(gui, icon, Theme.white, UDim2.fromScale(0.15, 0.12), UDim2.fromScale(0.7, 0.54))
+	Kit.neonText(gui, title, UDim2.fromScale(0.08, 0.72), UDim2.fromScale(0.84, 0.18))
+end
+
+-- typischer Arcade-Teppich mit bunten Formen, als ein einziges Bild
+local function carpet(m: Model, cf: CFrame, size: Vector3, color: Color3)
+	local part = Kit.box(m, cf, size, color, Kit.with(Kit.Fabric, { CanCollide = false }))
+	local gui = Kit.surface(part, Enum.NormalId.Top, 12)
+	gui.LightInfluence = 0.55
+	gui.MaxDistance = 150
+	for i = 0, 43 do
+		local x, y = ((i % 6) + 0.5 + math.sin(i * 7.3) * 0.28) / 6, (math.floor(i / 6) + 0.5 + math.cos(i * 4.1) * 0.28) / 8
+		local tint = CONFETTI[(i * 7 + math.floor(i / 6)) % #CONFETTI + 1]:Lerp(color, 0.25)
+		local kind = i % 4
+		if kind == 0 then -- Ring
+			local ring = Kit.frame(gui, tint, UDim2.fromScale(x, y), UDim2.fromOffset(20, 20), 0.5)
+			ring.BackgroundTransparency = 1
+			Kit.stroke(ring, tint, 5)
+		elseif kind == 1 then -- Raute
+			Kit.frame(gui, tint, UDim2.fromScale(x, y), UDim2.fromOffset(17, 17)).Rotation = 45
+		elseif kind == 2 then -- Blitz aus zwei Balken
+			Kit.frame(gui, tint, UDim2.fromScale(x, y), UDim2.fromOffset(28, 6), 0.5).Rotation = i * 37
+			Kit.frame(gui, tint, UDim2.new(x, 14, y, 9), UDim2.fromOffset(28, 6), 0.5).Rotation = i * 37 + 50
+		else
+			Kit.frame(gui, tint, UDim2.fromScale(x, y), UDim2.fromOffset(11, 11), 0.5)
+		end
+	end
 end
 
 local function rail(m: Model, cf: CFrame, length: number)
@@ -72,18 +113,18 @@ end
 local function floorSlab(m: Model, cf: CFrame, level: number)
 	local info = FLOORS[level]
 	Kit.box(m, cf * CFrame.new(0, -0.35, -ROOM / 2), Vector3.new(W, 0.9, ROOM), Theme.marbleDark, Kit.with(Kit.Marble, { Name = "Etage" }))
-	-- Teppiche links und rechts, dazwischen heller Marmorgang mit Rauten
+	-- bunte Teppiche links und rechts, dazwischen dunkler Gang mit Leuchtpfeilen
 	for _, side in { -1, 1 } do
-		Kit.box(m, cf * CFrame.new(side * 17, 0.12, -ROOM / 2), Vector3.new(24, 0.12, ROOM - 3), info.carpet, Kit.with(Kit.Fabric, { CanCollide = false }))
-		Kit.box(m, cf * CFrame.new(side * 4.9, 0.13, -ROOM / 2), Vector3.new(0.3, 0.14, ROOM - 1), Theme.gold, Kit.with(Kit.Metal, { CanCollide = false }))
-		Kit.box(m, cf * CFrame.new(side * (W / 2 - 0.75), 0.4, -ROOM / 2), Vector3.new(0.25, 0.25, ROOM - 2), info.accent, Kit.Neon)
-		for i = 0, 5 do
-			Kit.box(m, cf * CFrame.new(side * 11, 0.19, -4 - i * 7.2) * CFrame.Angles(0, math.pi / 4, 0), Vector3.new(1.6, 0.06, 1.6), Theme.goldDeep, Kit.with(Kit.Fabric, { CanCollide = false }))
-		end
+		carpet(m, cf * CFrame.new(side * 17.4, 0.12, -ROOM / 2), Vector3.new(24.6, 0.12, ROOM - 1.5), info.carpet)
+		Kit.box(m, cf * CFrame.new(side * 4.95, 0.13, -ROOM / 2), Vector3.new(0.22, 0.14, ROOM - 1), info.accent, Kit.Neon)
+		Kit.box(m, cf * CFrame.new(side * (W / 2 - 0.6), 0.5, -ROOM / 2), Vector3.new(0.4, 0.8, ROOM - 1), Theme.black, Kit.Metal)
+		Kit.box(m, cf * CFrame.new(side * (W / 2 - 0.85), 0.6, -ROOM / 2), Vector3.new(0.14, 0.22, ROOM - 1.5), info.accent, Kit.Neon)
 	end
-	Kit.box(m, cf * CFrame.new(0, 0.11, -ROOM / 2), Vector3.new(9.6, 0.1, ROOM - 0.5), Theme.marble, Kit.with(Kit.Marble, { CanCollide = false }))
+	Kit.box(m, cf * CFrame.new(0, 0.11, -ROOM / 2), Vector3.new(9.7, 0.1, ROOM - 0.5), Color3.fromRGB(46, 46, 66), Kit.with(Kit.Marble, { CanCollide = false, Reflectance = 0.12 }))
 	for i = 0, 4 do
-		Kit.box(m, cf * CFrame.new(0, 0.17, -5 - i * 8) * CFrame.Angles(0, math.pi / 4, 0), Vector3.new(3, 0.06, 3), Theme.marbleDark, Kit.with(Kit.Marble, { CanCollide = false }))
+		for _, side in { -1, 1 } do
+			Kit.box(m, cf * CFrame.new(side * 0.8, 0.17, -5 - i * 7.4) * CFrame.Angles(0, -side * 0.8, 0), Vector3.new(2.5, 0.05, 0.4), info.accent, Kit.with(Kit.Neon, { Transparency = 0.25 }))
+		end
 	end
 end
 
@@ -132,7 +173,7 @@ local function facade(m: Model, cf: CFrame, level: number, trim: Color3, wall: C
 		Kit.box(m, cf * CFrame.new(0, H / 2 + 0.6, 0.5), Vector3.new(12.8, H - 4.2, 0.25), Color3.fromRGB(255, 214, 150), { Material = Enum.Material.Glass, Transparency = 0.78 })
 		-- Etagenname an der Front, damit man von der Straße sieht, was es dort gibt
 		local plate = Kit.box(m, cf * CFrame.new(0, 1.2, 1.1), Vector3.new(12.6, 1.9, 0.3), Theme.night)
-		Kit.goldText(Kit.surface(plate, Enum.NormalId.Back, 30), FLOORS[level].name)
+		Kit.neonText(Kit.surface(plate, Enum.NormalId.Back, 30), FLOORS[level].name)
 	end
 	-- Gesims zwischen den Etagen
 	Kit.box(m, cf * CFrame.new(0, H - 0.6, 0.7), Vector3.new(W + 3, 1.2, 1.8), wall)
@@ -144,7 +185,7 @@ end
 
 -- Vordach mit Glühbirnen, die auf den Clients als Lauflicht blinken
 local function marquee(m: Model, cf: CFrame, trim: Color3)
-	Kit.rounded(m, cf * CFrame.new(0, 11.2, 4), Vector3.new(17, 1.4, 8), 1.5, Theme.redDeep, { CanCollide = false })
+	Kit.rounded(m, cf * CFrame.new(0, 11.2, 4), Vector3.new(17, 1.4, 8), 1.5, Theme.plum, { CanCollide = false })
 	Kit.rounded(m, cf * CFrame.new(0, 12, 4), Vector3.new(17.6, 0.3, 8.6), 1.8, trim, Kit.with(Kit.Metal, { CanCollide = false }))
 	Kit.rounded(m, cf * CFrame.new(0, 10.4, 4), Vector3.new(17.6, 0.3, 8.6), 1.8, trim, Kit.with(Kit.Metal, { CanCollide = false }))
 	for i = 0, 10 do
@@ -187,13 +228,9 @@ local function roof(m: Model, cf: CFrame, depth: number, title: string, trim: Co
 	local board = Kit.box(m, cf * CFrame.new(0, 6.7, 1.1), Vector3.new(42, 5.6, 0.6), Theme.night, { Name = "Schild" })
 	local gui = Kit.surface(board, Enum.NormalId.Back, 25)
 	gui.MaxDistance = 700
-	local name = Kit.goldText(gui, title, UDim2.fromScale(0.04, 0.08), UDim2.fromScale(0.92, 0.84))
-	local outline = Instance.new("UIStroke")
-	outline.Thickness = 4
-	outline.Color = if neon then Theme.pink else Theme.goldDeep
-	outline.Parent = name
-	local suits = Kit.box(m, cf * CFrame.new(0, 11.6, 0.9), Vector3.new(16, 1.9, 0.3), wall)
-	Kit.goldText(Kit.surface(suits, Enum.NormalId.Back, 25), "♠ ♥ ♦ ♣")
+	Kit.neonText(gui, title, UDim2.fromScale(0.04, 0.08), UDim2.fromScale(0.92, 0.84))
+	local icons = Kit.box(m, cf * CFrame.new(0, 11.6, 0.9), Vector3.new(16, 1.9, 0.3), wall)
+	Kit.neonText(Kit.surface(icons, Enum.NormalId.Back, 25), "🕹️ 👾 🏁 🚀")
 	for i = 0, 20 do
 		for _, y in { 3.7, 9.7 } do
 			Kit.ball(m, cf * CFrame.new(-21 + i * 2.1, y, 1.4), 0.55, Theme.warm, Kit.with(Kit.Neon, { Name = "Birne" }))
@@ -283,7 +320,7 @@ function Building.build(cf: CFrame, options: Options): Model
 	local m = Kit.model("Gebaeude")
 	local floors = options.floors
 	local depth = if floors > 1 then ROOM + STAIRS else ROOM
-	local trim = if options.gold then Theme.gold else Theme.goldDeep
+	local trim = if options.gold then Theme.gold else Theme.silver
 	local wall = if options.gold then Color3.fromRGB(112, 74, 44) else Theme.plum
 
 	for level = 1, floors do
@@ -294,13 +331,14 @@ function Building.build(cf: CFrame, options: Options): Model
 		Kit.box(m, base * CFrame.new(0, H / 2, -depth - 0.5), Vector3.new(W + 2, H, 1), wall, { Name = "Rueckwand" })
 		Kit.box(m, base * CFrame.new(0, 3.7, -depth + 0.1), Vector3.new(W, 0.3, 0.4), trim, Kit.Metal)
 		for i, x in { -20, -10, 10, 20 } do
-			picture(m, base * CFrame.new(x, 8.5, -depth + 0.2) * CFrame.Angles(0, math.pi, 0), ({ "♠", "♥", "♦", "♣" })[i], ({ Theme.feltBlue, Theme.red, Theme.feltViolet, Theme.felt })[(i + level) % 4 + 1])
+			local art = POSTERS[(i + level * 3) % #POSTERS + 1]
+			poster(m, base * CFrame.new(x, 8.5, -depth + 0.2) * CFrame.Angles(0, math.pi, 0), art[1], art[2], CONFETTI[(i + level) % #CONFETTI + 1])
 		end
 		for _, z in { -13, -31 } do
 			-- Unterzüge mit warmer Lichtleiste und Kronleuchter
 			Kit.box(m, base * CFrame.new(0, H - 1.2, z), Vector3.new(W, 1, 1.4), wall, { CanCollide = false })
 			Kit.box(m, base * CFrame.new(0, H - 1.8, z), Vector3.new(W - 2, 0.15, 0.5), Theme.warm, Kit.Neon)
-			chandelier(m, base * CFrame.new(0, H - 1.8, z))
+			ringLamp(m, base * CFrame.new(0, H - 1.8, z), FLOORS[level].accent)
 		end
 		for _, x in { -W / 2 + 2.6, W / 2 - 2.6 } do
 			Kit.plant(m, base * CFrame.new(x, 0.1, -2.8))
@@ -315,7 +353,7 @@ function Building.build(cf: CFrame, options: Options): Model
 	return m
 end
 
--- Tafel über dem Casino, von der ganzen Straße aus lesbar
+-- Tafel über der Arcade, von der ganzen Straße aus lesbar
 function Building.board(cf: CFrame, height: number): (Part, { TextLabel })
 	local anchor = Kit.box(nil, cf * CFrame.new(0, height, 0), Vector3.one, Theme.gold, { Transparency = 1, CanCollide = false, CanTouch = false, CanQuery = false, Name = "Tafel" })
 	local gui = Instance.new("BillboardGui")
@@ -327,42 +365,62 @@ function Building.board(cf: CFrame, height: number): (Part, { TextLabel })
 	card.BackgroundTransparency = 0.12
 	Kit.gradient(card, Theme.plum, Theme.night)
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Theme.gold
+	stroke.Color = Theme.cyan
 	stroke.Thickness = 2
 	stroke.Parent = card
-	local name = Kit.goldText(card, "", UDim2.fromScale(0.05, 0.08), UDim2.fromScale(0.9, 0.46))
+	local name = Kit.neonText(card, "", UDim2.fromScale(0.05, 0.08), UDim2.fromScale(0.9, 0.46))
 	local stats = Kit.label(card, "", Theme.green, UDim2.fromScale(0.05, 0.56), UDim2.fromScale(0.9, 0.34))
 	gui.Parent = anchor
 	return anchor, { name, stats }
 end
 
--- Kaufplatte mit goldenem Ring und Preiskarte
+-- Kaufplatte mit Leuchtring und Preiskarte
 function Building.pad(cf: CFrame, name: string, price: string, hint: string?, icon: string): (Model, BasePart)
 	local m = Kit.model("Kaufplatte")
-	Kit.cylinder(m, cf * CFrame.new(0, 0.15, 0), 0.3, 6.4, Theme.gold, Kit.with(Kit.Metal, { CanCollide = false }))
-	Kit.cylinder(m, cf * CFrame.new(0, 0.2, 0), 0.3, 5.7, Theme.night, { CanCollide = false })
-	local plate = Kit.cylinder(m, cf * CFrame.new(0, 0.28, 0), 0.3, 5, Theme.green, Kit.with(Kit.Neon, { Name = "Platte" }))
+	Kit.cylinder(m, cf * CFrame.new(0, 0.12, 0), 0.24, 6.6, Theme.silver, Kit.with(Kit.Metal, { CanCollide = false }))
+	Kit.cylinder(m, cf * CFrame.new(0, 0.2, 0), 0.24, 6.1, Theme.cyan, Kit.Neon)
+	Kit.cylinder(m, cf * CFrame.new(0, 0.24, 0), 0.24, 5.6, Theme.night, { CanCollide = false })
+	local plate = Kit.cylinder(m, cf * CFrame.new(0, 0.3, 0), 0.24, 4.9, Theme.green, Kit.with(Kit.Neon, { Name = "Platte" }))
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Preis"
 	gui.Size = UDim2.fromScale(8.5, 4.2)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 4.6, 0)
-	gui.MaxDistance = 80
+	gui.MaxDistance = 90
 	gui.LightInfluence = 0
-	local card = Kit.frame(gui, Color3.new(1, 1, 1), UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 0.14)
-	card.BackgroundTransparency = 0.08
+	local card = Kit.frame(gui, Color3.new(1, 1, 1), UDim2.fromScale(0.02, 0.02), UDim2.fromScale(0.96, 0.96), 0.14)
+	card.BackgroundTransparency = 0.06
 	Kit.gradient(card, Theme.plumLight, Theme.night)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Theme.gold
-	stroke.Thickness = 2
-	stroke.Parent = card
+	Kit.gradient(Kit.stroke(card, Color3.new(1, 1, 1), 2.5), Theme.cyan, Theme.pink, 20)
 	Kit.label(card, icon, Theme.white, UDim2.fromScale(0.03, 0.1), UDim2.fromScale(0.24, 0.42))
 	Kit.label(card, name, Theme.white, UDim2.fromScale(0.28, 0.08), UDim2.fromScale(0.68, 0.28))
-	Kit.label(card, hint or "Neues Gerät", Theme.goldLight, UDim2.fromScale(0.28, 0.36), UDim2.fromScale(0.68, 0.18))
+	Kit.label(card, hint or "Neues Gerät", Theme.cyan, UDim2.fromScale(0.28, 0.36), UDim2.fromScale(0.68, 0.18))
 	local tag = Kit.frame(card, Color3.new(1, 1, 1), UDim2.fromScale(0.08, 0.6), UDim2.fromScale(0.84, 0.32), 0.4)
 	Kit.gradient(tag, Color3.fromRGB(120, 240, 150), Color3.fromRGB(36, 160, 84))
-	Kit.label(tag, price, Theme.white, UDim2.fromScale(0.05, 0.08), UDim2.fromScale(0.9, 0.84))
+	Kit.stroke(Kit.label(tag, price, Theme.white, UDim2.fromScale(0.05, 0.08), UDim2.fromScale(0.9, 0.84)), Color3.fromRGB(16, 80, 44), 1.5)
 	gui.Parent = plate
 	return m, plate
+end
+
+-- Was später kommt: grauer Ring und ein kleines Preisschild mit Schloss
+function Building.preview(cf: CFrame, name: string, price: string, icon: string): Model
+	local m = Kit.model("Vorschau")
+	local ghost = { Transparency = 0.55, CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false }
+	Kit.cylinder(m, cf * CFrame.new(0, 0.1, 0), 0.2, 4.4, Theme.silver, ghost)
+	local plate = Kit.cylinder(m, cf * CFrame.new(0, 0.14, 0), 0.2, 3.8, Theme.night, ghost)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Preis"
+	gui.Size = UDim2.fromScale(5.4, 1.9)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 2.6, 0)
+	gui.MaxDistance = 60
+	gui.LightInfluence = 0
+	local card = Kit.frame(gui, Theme.night, UDim2.fromScale(0.02, 0.04), UDim2.fromScale(0.96, 0.92), 0.24)
+	card.BackgroundTransparency = 0.25
+	Kit.stroke(card, Theme.plumLight, 1.5)
+	Kit.label(card, icon, Theme.white, UDim2.fromScale(0.03, 0.14), UDim2.fromScale(0.2, 0.72))
+	Kit.label(card, name, Theme.white, UDim2.fromScale(0.25, 0.08), UDim2.fromScale(0.71, 0.4))
+	Kit.label(card, "🔒 " .. price, Theme.goldLight, UDim2.fromScale(0.25, 0.5), UDim2.fromScale(0.71, 0.42))
+	gui.Parent = plate
+	return m
 end
 
 -- Leuchtender Zielring für Gästefahrten

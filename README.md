@@ -1,41 +1,42 @@
-# Casino-Tycoon (Arbeitstitel)
+# Arcade-Tycoon
 
-Roblox-Tycoon: Du startest mit einem Spielautomaten, Gäste kommen und bezahlen, das Casino wächst auf bis zu vier Etagen (Automaten, Roulette und Würfel, Karten, VIP-Lounge).
+Roblox-Tycoon: Du startest mit einem Arcade-Automaten, Gäste kommen und bezahlen, die Spielhalle wächst auf bis zu vier Etagen (Arcade-Automaten, Airhockey und Tanzen, Rennen und Flipper, Galaxie-Lounge).
 Dazu kommen Aufträge, Tagesbonus, eine Goldene Minute mit doppelten Einnahmen, Autos mit Garage und Gästefahrten sowie die Neueröffnung mit dauerhaftem Bonus.
 Bis zu 10 Spieler bauen nebeneinander an einer Straße.
 
 ## Starten
 
-Die fertige Spieldatei liegt in `spiel/CasinoTycoon.rbxl`. Selbst bauen:
+Die fertige Spieldatei liegt in `spiel/ArcadeTycoon.rbxl`. Selbst bauen:
 
-`rojo build -o build/CasinoTycoon.rbxl`, die Datei in Roblox Studio öffnen und F5 drücken.
-Karte und Casinos entstehen erst beim Start, vorher ist die Welt leer.
+`rojo build -o build/ArcadeTycoon.rbxl`, die Datei in Roblox Studio öffnen und F5 drücken.
+Karte und Spielhallen entstehen erst beim Start, vorher ist die Welt leer.
 
 Zum Entwickeln: `rojo serve` und das Rojo-Plugin in Studio.
 
-## Vor dem Veröffentlichen
+## Veröffentlichen
 
-- Spieleinstellungen: höchstens **10 Spieler** pro Server.
-- Speichern in Studio testen: Spiel veröffentlichen, dann unter Sicherheit den Studio-Zugriff auf API-Dienste einschalten.
-- Fragebogen zur Altersfreigabe: „nicht spielbare Glücksspielinhalte“ angeben. Das Spiel ist dann ab 13.
+- Datei in Studio öffnen, mit Alt+P über das bestehende Spiel veröffentlichen, höchstens **10 Spieler** pro Server.
+- `bilder/Symbol.png` ist das Spielsymbol, `bilder/Hintergrundbild.png` das Vorschaubild und der Ladebildschirm.
+- Der Speicher heißt weiter `CasinoTycoon_v1`, damit alte Spielstände gültig bleiben.
 
 ## Regeln, die im Code bleiben müssen
 
-Roblox verbietet spielbares Glücksspiel, auch simuliertes
+Der Fragebogen zur Altersfreigabe verlangt, dass **keine Glücksspiel-Bilder** vorkommen, auch keine unspielbaren
 ([Richtlinie](https://create.roblox.com/docs/production/promotion/content-maturity)). Deshalb:
 
-- Nur NPC-Gäste benutzen die Geräte. Spieler können nichts bedienen, setzen oder gewinnen.
+- Keine Spielautomaten mit Walzen, kein Roulette, keine Karten, Würfel oder Chips, keine Greifautomaten oder Gewinnspiele.
 - Gäste zahlen feste Beträge, ohne Zufall.
-- Kein Alkohol (die Snackbar verkauft Saft und Popcorn), sonst wäre das Spiel erst ab 18.
+- Kein Alkohol (die Snackbar verkauft Saft und Popcorn).
 
 ## Aufbau
 
 - `src/shared/Config.luau`: alle Preise, Einnahmen, Positionen
 - `src/shared/Economy.luau`: Rechenlogik
 - `src/shared/Figure.luau`, `Theme.luau`: Figuren und Farben
-- `src/server/Tycoon.luau`: ein Casino mit Käufen, Gästen, Aufträgen, Fahrten
+- `src/server/Tycoon.luau`: eine Spielhalle mit Käufen, Gästen, Aufträgen, Fahrten
 - `src/server/World.luau`, `Building.luau`, `Stations.luau`, `Decor.luau`, `Car.luau`: alle Modelle, gebaut mit `Kit.luau`
 - `src/server/DataService.luau`: Speichern
+- `src/first`: Ladebildschirm
 - `src/client`: Anzeige, Gästefiguren, Animationen, Autosteuerung
 
 ## Tests

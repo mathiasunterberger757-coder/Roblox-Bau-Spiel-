@@ -16,6 +16,7 @@ local Hud = {}
 local player = Players.LocalPlayer
 local PURE = Color3.new(1, 1, 1)
 local shownCash = 0
+local lastPrices = "" -- letzter Stand der Preisliste
 
 local gui: ScreenGui
 local cashLabel: TextLabel
@@ -23,6 +24,9 @@ local coin: Frame
 local rateLabel: TextLabel
 local guestLabel: TextLabel
 local floorLabel: TextLabel
+local doneLabel: TextLabel
+local pricePanel: Frame
+local priceRows: { [string]: { row: Frame, state: TextLabel, price: TextLabel } } = {}
 local goalIcon: TextLabel
 local goalTitle: TextLabel
 local goalLabel: TextLabel
@@ -57,13 +61,13 @@ local function gradient(parent: Instance, from: Color3, to: Color3, rotation: nu
 	g.Parent = parent
 end
 
-local function goldEdge(parent: Instance, thickness: number)
+local function neonEdge(parent: Instance, thickness: number)
 	local s = Instance.new("UIStroke")
 	s.Color = PURE
 	s.Thickness = thickness
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	s.Parent = parent
-	gradient(s, Theme.goldLight, Theme.goldDeep, 60)
+	gradient(s, Theme.cyan, Theme.pink, 25)
 end
 
 local function frame(parent: Instance, size: UDim2, position: UDim2, color: Color3, radius: UDim?): Frame
@@ -79,7 +83,7 @@ local function frame(parent: Instance, size: UDim2, position: UDim2, color: Colo
 	return f
 end
 
--- Karte mit Schatten, Verlauf und Goldrand
+-- Karte mit Schatten, Verlauf und Neonrand
 local function panel(parent: Instance, size: UDim2, position: UDim2, anchor: Vector2?): Frame
 	local holder = frame(parent, size, position, Theme.black)
 	holder.BackgroundTransparency = 1
@@ -88,8 +92,8 @@ local function panel(parent: Instance, size: UDim2, position: UDim2, anchor: Vec
 	shadow.BackgroundTransparency = 0.55
 	local face = frame(holder, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), PURE, UDim.new(0, 18))
 	face.BackgroundTransparency = 0.04
-	gradient(face, Color3.fromRGB(92, 42, 126), Color3.fromRGB(26, 14, 42), 75)
-	goldEdge(face, 2)
+	gradient(face, Color3.fromRGB(58, 46, 138), Color3.fromRGB(16, 15, 44), 80)
+	neonEdge(face, 2)
 	local shine = frame(face, UDim2.new(1, -20, 0, 2), UDim2.fromOffset(10, 4), PURE, UDim.new(1, 0))
 	shine.BackgroundTransparency = 0.75
 	return holder
@@ -108,6 +112,12 @@ local function label(parent: Instance, size: UDim2, position: UDim2, color: Colo
 	l.Text = ""
 	l.ZIndex = 3
 	l.Parent = parent
+	if textSize >= 18 then -- große Schrift mit dunkler Kontur
+		local outline = Instance.new("UIStroke")
+		outline.Color = Theme.night
+		outline.Thickness = 1.6
+		outline.Parent = l
+	end
 	return l
 end
 
@@ -125,6 +135,11 @@ local function button(parent: Instance, size: UDim2, position: UDim2, from: Colo
 	b.Parent = parent
 	corner(b, UDim.new(0, 14))
 	gradient(b, from, to, 90)
+	local edge = Instance.new("UIStroke")
+	edge.Color = Theme.night
+	edge.Thickness = 2
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Parent = b
 	local scale = Instance.new("UIScale")
 	scale.Parent = b
 	b.MouseEnter:Connect(function()
@@ -163,7 +178,7 @@ local function buildRebirthPanel(remote: RemoteEvent): Frame
 	text.TextWrapped = true
 	text.TextTruncate = Enum.TextTruncate.None
 	text.TextXAlignment = Enum.TextXAlignment.Center
-	text.Text = `Du fängst mit einem neuen Casino von vorne an. Geld und Gebäude sind weg, Autos und Garage bleiben. Dafür verdienst du für immer {Config.RebirthBonus * 100} % mehr.`
+	text.Text = `Du fängst mit einer neuen Arcade von vorne an. Geld und Gebäude sind weg, Autos und Garage bleiben. Dafür verdienst du für immer {Config.RebirthBonus * 100} % mehr.`
 	local yes = button(holder, UDim2.fromOffset(172, 50), UDim2.new(0, 20, 1, -68), Theme.goldLight, Theme.gold, "Neu eröffnen")
 	local no = button(holder, UDim2.fromOffset(172, 50), UDim2.new(1, -192, 1, -68), Theme.white, Theme.silver, "Lieber nicht")
 	yes.Activated:Connect(function()
@@ -217,12 +232,51 @@ local function buildDailyPanel(remote: RemoteEvent): Frame
 	return holder
 end
 
+-- Liste aller Käufe mit Preis
+local function buildPricePanel(): Frame
+	local holder = panel(gui, UDim2.fromOffset(460, 520), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	holder.Visible = false
+	local title = label(holder, UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, 14), Theme.cyan, 30)
+	title.TextXAlignment = Enum.TextXAlignment.Center
+	title.Text = "🛒 Preisliste"
+	local close = button(holder, UDim2.fromOffset(38, 38), UDim2.new(1, -50, 0, 14), Theme.white, Theme.silver, "X")
+	close.Activated:Connect(function()
+		holder.Visible = false
+	end)
+	local list = Instance.new("ScrollingFrame")
+	list.Size = UDim2.new(1, -36, 1, -80)
+	list.Position = UDim2.fromOffset(18, 64)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollBarThickness = 8
+	list.ScrollBarImageColor3 = Theme.cyan
+	list.CanvasSize = UDim2.fromOffset(0, #Config.Items * 48)
+	list.ZIndex = 3
+	list.Parent = holder
+	for i, item in Config.Items do
+		local row = frame(list, UDim2.new(1, -16, 0, 42), UDim2.fromOffset(0, (i - 1) * 48), Theme.plumLight:Lerp(Theme.night, 0.45), UDim.new(0, 12))
+		row.ZIndex = 3
+		local icon = label(row, UDim2.fromOffset(36, 42), UDim2.fromOffset(8, 0), PURE, 24)
+		icon.TextXAlignment = Enum.TextXAlignment.Center
+		icon.Text = item.icon
+		local name = label(row, UDim2.new(1, -200, 1, 0), UDim2.fromOffset(52, 0), Theme.white, 18)
+		name.Text = item.name
+		local price = label(row, UDim2.fromOffset(96, 42), UDim2.new(1, -144, 0, 0), Theme.goldLight, 18)
+		price.TextXAlignment = Enum.TextXAlignment.Right
+		price.Text = Format.money(item.price)
+		local state = label(row, UDim2.fromOffset(34, 42), UDim2.new(1, -42, 0, 0), PURE, 20)
+		state.TextXAlignment = Enum.TextXAlignment.Center
+		priceRows[item.id] = { row = row, state = state, price = price }
+	end
+	return holder
+end
+
 function Hud.toast(kind: string, text: string)
 	local isError = kind == "fehler"
 	local toast = frame(toastFrame, UDim2.fromOffset(400, if #text > 42 then 62 else 46), UDim2.fromScale(0, 0), PURE, UDim.new(0, 14))
 	toast.LayoutOrder = math.floor(os.clock() * 100)
-	gradient(toast, if isError then Color3.fromRGB(150, 34, 58) else Color3.fromRGB(92, 42, 126), Theme.night, 60)
-	goldEdge(toast, 1.5)
+	gradient(toast, if isError then Color3.fromRGB(150, 34, 58) else Color3.fromRGB(70, 56, 168), Theme.night, 60)
+	neonEdge(toast, 1.5)
 	local icon = label(toast, UDim2.new(0, 40, 1, 0), UDim2.fromOffset(12, 0), PURE, 24)
 	icon.Text = if isError then "⚠️" else TOAST_ICONS[kind] or "✨"
 	local message = label(toast, UDim2.new(1, -66, 1, 0), UDim2.fromOffset(54, 0), Theme.white, 18)
@@ -308,12 +362,12 @@ end
 
 function Hud.start(rebirthRemote: RemoteEvent, dailyRemote: RemoteEvent, carRemote: RemoteEvent)
 	gui = Instance.new("ScreenGui")
-	gui.Name = "CasinoHud"
+	gui.Name = "ArcadeHud"
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	-- alles skaliert mit der Bildschirmgröße
-	local left = frame(gui, UDim2.fromOffset(300, 440), UDim2.fromOffset(16, 12), PURE)
+	local left = frame(gui, UDim2.fromOffset(300, 480), UDim2.fromOffset(16, 12), PURE)
 	left.BackgroundTransparency = 1
 	local scales: { UIScale } = {}
 	local function scaled(target: Instance)
@@ -341,8 +395,9 @@ function Hud.start(rebirthRemote: RemoteEvent, dailyRemote: RemoteEvent, carRemo
 	local line = frame(money, UDim2.new(1, -32, 0, 1), UDim2.fromOffset(16, 77), Theme.gold)
 	line.BackgroundTransparency = 0.6
 	line.ZIndex = 3
-	guestLabel = label(money, UDim2.fromOffset(134, 24), UDim2.fromOffset(18, 82), Theme.white, 16)
-	floorLabel = label(money, UDim2.fromOffset(134, 24), UDim2.fromOffset(160, 82), Theme.white, 16)
+	guestLabel = label(money, UDim2.fromOffset(90, 24), UDim2.fromOffset(16, 82), Theme.white, 16)
+	floorLabel = label(money, UDim2.fromOffset(84, 24), UDim2.fromOffset(112, 82), Theme.white, 16)
+	doneLabel = label(money, UDim2.fromOffset(90, 24), UDim2.fromOffset(202, 82), Theme.goldLight, 16)
 
 	-- nächstes Ziel
 	local goal = panel(left, UDim2.fromOffset(300, 82), UDim2.fromOffset(0, 126))
@@ -371,7 +426,13 @@ function Hud.start(rebirthRemote: RemoteEvent, dailyRemote: RemoteEvent, carRemo
 	questCount = label(questTrack, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), PURE, 13)
 	questCount.TextXAlignment = Enum.TextXAlignment.Center
 
-	carButton = button(left, UDim2.fromOffset(300, 42), UDim2.fromOffset(0, 318), Theme.white, Theme.silver, "🚗 Auto zurückholen")
+	local priceButton = button(left, UDim2.fromOffset(300, 42), UDim2.fromOffset(0, 318), Theme.cyan, Color3.fromRGB(40, 140, 230), "🛒 Preisliste")
+	priceButton.Activated:Connect(function()
+		pricePanel.Visible = not pricePanel.Visible
+		lastPrices = ""
+	end)
+
+	carButton = button(left, UDim2.fromOffset(300, 42), UDim2.fromOffset(0, 370), Theme.white, Theme.silver, "🚗 Auto zurückholen")
 	carButton.Visible = false
 	carButton.Activated:Connect(function()
 		carRemote:FireServer()
@@ -392,12 +453,15 @@ function Hud.start(rebirthRemote: RemoteEvent, dailyRemote: RemoteEvent, carRemo
 	rushHolder.Visible = false
 	scaled(rushHolder)
 
+	pricePanel = buildPricePanel()
+	scaled(pricePanel)
+
 	dailyPanel = buildDailyPanel(dailyRemote)
 	scaled(dailyPanel)
 
 	local dialog = buildRebirthPanel(rebirthRemote)
 	scaled(dialog)
-	rebirthButton = button(left, UDim2.fromOffset(300, 48), UDim2.fromOffset(0, 370), Theme.goldLight, Theme.gold, "Neueröffnung")
+	rebirthButton = button(left, UDim2.fromOffset(300, 48), UDim2.fromOffset(0, 422), Theme.goldLight, Theme.gold, "Neueröffnung")
 	rebirthButton.Visible = false
 	rebirthButton.Activated:Connect(function()
 		local cost = Economy.rebirthCost(player:GetAttribute("Neueroeffnungen") :: number? or 0)
@@ -432,6 +496,36 @@ end
 
 local lastCash = 0
 
+-- Preisliste und Fortschritt, nur wenn sich etwas geändert hat
+local function updatePrices(cash: number)
+	local bought = player:GetAttribute("Besitz") :: string? or ""
+	local owned: { [string]: boolean } = {}
+	local count = 0
+	for id in bought:gmatch("[^,]+") do
+		owned[id] = true
+		count += 1
+	end
+	doneLabel.Text = `🏆 {math.floor(count / #Config.Items * 100)} %`
+	local affordable = 0
+	for _, item in Config.Items do
+		if cash >= item.price then
+			affordable += 1
+		end
+	end
+	local key = `{bought}|{affordable}`
+	if not pricePanel.Visible or key == lastPrices then
+		return
+	end
+	lastPrices = key
+	for _, item in Config.Items do
+		local entry = priceRows[item.id]
+		local ready = Economy.isAvailable(owned, item.id)
+		entry.state.Text = if owned[item.id] then "✅" elseif ready then "🛒" else "🔒"
+		entry.price.TextColor3 = if owned[item.id] then Theme.silver elseif cash >= item.price then Theme.green else Theme.goldLight
+		entry.row.BackgroundTransparency = if owned[item.id] then 0.75 elseif ready then 0.1 else 0.45
+	end
+end
+
 -- `goalPad`: günstigste offene Kaufplatte
 function Hud.update(dt: number, goalPad: Instance?)
 	local cash = player:GetAttribute("Geld") :: number? or 0
@@ -447,9 +541,11 @@ function Hud.update(dt: number, goalPad: Instance?)
 	cashLabel.Text = Format.money(shownCash + 1e-6)
 	rateLabel.Text = `▲ {Format.money(player:GetAttribute("ProMinute") :: number? or 0)} pro Minute`
 	local guests = player:GetAttribute("Gaeste") :: number? or 0
-	guestLabel.Text = `👥 {guests} {if guests == 1 then "Gast" else "Gäste"}`
+	guestLabel.Text = `👥 {guests}`
 	local floors = player:GetAttribute("Etagen") :: number? or 1
-	floorLabel.Text = `🏢 {floors} von 4 Etagen`
+	floorLabel.Text = `🏢 {floors} / 4`
+
+	updatePrices(cash)
 
 	local rebirths = player:GetAttribute("Neueroeffnungen") :: number? or 0
 	local rebirthCost = Economy.rebirthCost(rebirths)

@@ -9,7 +9,7 @@ export type Style = {
 	top: Color3,
 	bottom: Color3,
 	hair: Color3,
-	hairStyle: number, -- 1 kurz, 2 lang, 3 Dutt, 4 Zylinderhut
+	hairStyle: number, -- 1 kurz, 2 lang, 3 Dutt, 4 Zylinderhut, 5 Kappe
 	suit: boolean, -- Hemdbrust und Fliege
 	glow: boolean?, -- goldene Schuhe und Hut für VIPs
 }
@@ -66,6 +66,10 @@ local HAIR: { { Bit } } = {
 		{ size = Vector3.new(0.12, 1.9, 1.9), at = Vector3.new(0, 5.82, 0), joint = 0, color = "hat", shape = CYL, turn = UP },
 		{ size = Vector3.new(0.95, 1.2, 1.2), at = Vector3.new(0, 6.32, 0), joint = 0, color = "hat", shape = CYL, turn = UP },
 		{ size = Vector3.new(0.2, 1.24, 1.24), at = Vector3.new(0, 5.98, 0), joint = 0, color = "band", shape = CYL, turn = UP },
+	},
+	{
+		{ size = Vector3.new(1.42, 1, 1.42), at = Vector3.new(0, 5.62, 0.1), joint = 0, color = "band", mesh = Enum.MeshType.Sphere },
+		{ size = Vector3.new(0.9, 0.12, 0.75), at = Vector3.new(0, 5.72, -0.8), joint = 0, color = "band" },
 	},
 }
 

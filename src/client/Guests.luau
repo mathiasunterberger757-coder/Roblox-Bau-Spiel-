@@ -40,8 +40,8 @@ local function build(look: number, vip: boolean): (Model, Figure.Rig)
 		top = if vip then Theme.night else TOPS[look * 5 % #TOPS + 1],
 		bottom = if vip then Theme.night else BOTTOMS[look % #BOTTOMS + 1],
 		hair = HAIR[look * 3 % #HAIR + 1],
-		hairStyle = if vip then 4 else look % 3 + 1,
-		suit = vip or look % 4 == 0,
+		hairStyle = if vip then 4 elseif look % 5 == 0 then 5 else look % 3 + 1,
+		suit = vip,
 		glow = vip,
 	})
 end
@@ -79,19 +79,19 @@ local function remove(node: Instance)
 end
 
 function Guests.start()
-	local function watchCasino(casino: Instance)
-		if not casino:IsA("Folder") or not casino.Name:match("^Casino_") then
+	local function watchArcade(arcade: Instance)
+		if not arcade:IsA("Folder") or not arcade.Name:match("^Arcade_") then
 			return
 		end
-		local folder = casino:WaitForChild("Gaeste", 30)
+		local folder = arcade:WaitForChild("Gaeste", 30)
 		if not folder then
 			return
 		end
 		folder.ChildAdded:Connect(add)
 		folder.ChildRemoved:Connect(remove)
-		casino.Destroying:Connect(function()
+		arcade.Destroying:Connect(function()
 			for node in table.clone(views) do
-				if node:IsDescendantOf(casino) then
+				if node:IsDescendantOf(arcade) then
 					remove(node)
 				end
 			end
@@ -100,9 +100,9 @@ function Guests.start()
 			add(node)
 		end
 	end
-	Workspace.ChildAdded:Connect(watchCasino)
+	Workspace.ChildAdded:Connect(watchArcade)
 	for _, child in Workspace:GetChildren() do
-		task.spawn(watchCasino, child)
+		task.spawn(watchArcade, child)
 	end
 end
 
@@ -145,8 +145,9 @@ function Guests.update(dt: number, cameraPosition: Vector3)
 			angles = { 0.12, -0.12, 0.35, 0.35 }
 		else
 			local busy = math.sin(view.phase * 0.35)
-			angles = { seat * 1.45, seat * 1.45, 0.75 + busy * 0.12, 1.05 + busy * 0.35 }
-			lift = seat * 0.75 + math.sin(view.phase * 0.2) * 0.03
+			local groove = math.sin(view.phase * 0.7) * (1 - seat) -- im Stehen wippen
+			angles = { seat * 1.45 + groove * 0.28, seat * 1.45 - groove * 0.28, 0.75 + busy * 0.12 + groove * 0.3, 1.05 + busy * 0.35 - groove * 0.3 }
+			lift = seat * 0.75 + math.abs(groove) * 0.22 + math.sin(view.phase * 0.2) * 0.03
 		end
 		local root = CFrame.lookAt(position, position + view.facing) + Vector3.new(0, lift, 0)
 		Figure.pose(view.rig, root, angles, frames)

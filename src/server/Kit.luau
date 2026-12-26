@@ -157,10 +157,26 @@ function Kit.gradient(target: Instance, from: Color3, to: Color3, rotation: numb
 	gradient.Parent = target
 end
 
-function Kit.goldText(parent: Instance, text: string, position: UDim2?, size: UDim2?): TextLabel
+function Kit.stroke(target: Instance, color: Color3, thickness: number): UIStroke
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = color
+	stroke.Thickness = thickness
+	stroke.Parent = target
+	return stroke
+end
+
+-- Schildschrift mit Farbverlauf und dunkler Kontur
+function Kit.neonText(parent: Instance, text: string, position: UDim2?, size: UDim2?): TextLabel
 	local label = Kit.label(parent, text, Color3.new(1, 1, 1), position, size)
-	Kit.gradient(label, Theme.goldLight, Theme.gold)
+	Kit.gradient(label, Color3.fromRGB(190, 246, 255), Color3.fromRGB(255, 140, 214))
+	Kit.stroke(label, Theme.night, 2)
 	return label
+end
+
+-- Leuchtröhre zwischen zwei Punkten
+function Kit.tube(parent: Instance, a: Vector3, b: Vector3, thickness: number, color: Color3)
+	local up = if math.abs((b - a).Unit.Y) > 0.99 then Vector3.xAxis else Vector3.yAxis
+	Kit.box(parent, CFrame.lookAt((a + b) / 2, b, up), Vector3.new(thickness, thickness, (b - a).Magnitude + thickness), color, Kit.Neon)
 end
 
 -- Säule mit Fuß und Kapitell, `cf` am Boden

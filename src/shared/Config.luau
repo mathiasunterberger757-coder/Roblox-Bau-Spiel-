@@ -8,7 +8,7 @@ export type StationType = {
 	fee: number, -- fester Betrag, den ein Gast pro Runde bezahlt
 	playTime: number, -- Sekunden pro Runde
 	seats: { Vector2 }, -- (seitlich, Abstand) vor dem Gerät
-	sit: boolean, -- Gäste sitzen auf Hockern
+	sit: boolean, -- Gäste sitzen
 }
 
 export type Item = {
@@ -99,7 +99,7 @@ Config.Daily = {
 
 -- Aufträge der Reihe nach, danach geht es endlos mit QuestLoop weiter
 Config.Quests = {
-	{ text = "Kaufe deinen ersten Automaten", kind = "item", id = "slot1", target = 1, reward = 60 },
+	{ text = "Kaufe deinen ersten Automaten", kind = "item", id = "arcade1", target = 1, reward = 60 },
 	{ text = "Kaufe einen zweiten Automaten", kind = "stations", target = 2, reward = 60 },
 	{ text = "Verbessere ein Gerät auf Stufe 2", kind = "level", target = 2, reward = 120 },
 	{ text = "Empfange 10 Gäste", kind = "guests", target = 10, reward = 200 },
@@ -115,7 +115,7 @@ Config.Quests = {
 	{ text = "Mache 5 Gästefahrten", kind = "rides", target = 5, reward = 20000 },
 	{ text = "Empfange 600 Gäste", kind = "guests", target = 600, reward = 40000 },
 	{ text = "Kaufe den Sportwagen", kind = "item", id = "car2", target = 1, reward = 40000 },
-	{ text = "Baue die VIP-Lounge", kind = "item", id = "floor4", target = 1, reward = 100000 },
+	{ text = "Baue die Galaxie-Lounge", kind = "item", id = "floor4", target = 1, reward = 100000 },
 	{ text = "Bringe ein Gerät auf Stufe 10", kind = "level", target = 10, reward = 120000 },
 	{ text = "Besitze alle 20 Geräte", kind = "stations", target = 20, reward = 400000 },
 	{ text = "Baue die goldene Fassade", kind = "item", id = "gold", target = 1, reward = 500000 },
@@ -128,66 +128,65 @@ Config.QuestLoop = {
 } :: { Quest }
 Config.QuestLoopMinutes = 5 -- Lohn der Endlos-Aufträge in Minuten-Einnahmen
 
-local TABLE_SEATS = { Vector2.new(-4.5, 5.2), Vector2.new(0, 5.2), Vector2.new(4.5, 5.2) }
-local ROUND_SEATS = { Vector2.new(-5.2, 5), Vector2.new(0, 6.7), Vector2.new(5.2, 5) }
+local THREE = { Vector2.new(-4.5, 5.2), Vector2.new(0, 5.2), Vector2.new(4.5, 5.2) }
 
 Config.Stations = {
-	slot = { name = "Spielautomat", fee = 25, playTime = 5, sit = true, seats = { Vector2.new(0, 3.6) } },
-	roulette = { name = "Roulette-Tisch", fee = 170, playTime = 8, sit = true, seats = TABLE_SEATS },
-	dice = { name = "Würfeltisch", fee = 300, playTime = 8, sit = false, seats = TABLE_SEATS },
-	blackjack = { name = "Blackjack-Tisch", fee = 1000, playTime = 8, sit = true, seats = ROUND_SEATS },
-	poker = { name = "Poker-Tisch", fee = 2000, playTime = 10, sit = true, seats = TABLE_SEATS },
-	goldslot = { name = "Goldautomat", fee = 8000, playTime = 5, sit = true, seats = { Vector2.new(0, 4.3) } },
-	baccarat = { name = "Baccarat-Tisch", fee = 11000, playTime = 9, sit = true, seats = TABLE_SEATS },
-	wheel = { name = "Glücksrad", fee = 16000, playTime = 8, sit = false, seats = TABLE_SEATS },
+	arcade = { name = "Videospiel", fee = 25, playTime = 5, sit = true, seats = { Vector2.new(0, 3.6) } },
+	hockey = { name = "Airhockey", fee = 170, playTime = 8, sit = false, seats = THREE },
+	dance = { name = "Tanzbühne", fee = 300, playTime = 8, sit = false, seats = THREE },
+	racing = { name = "Rennsimulator", fee = 1000, playTime = 8, sit = true, seats = THREE },
+	pinball = { name = "Flipper-Ecke", fee = 2000, playTime = 10, sit = false, seats = THREE },
+	retro = { name = "Goldener Klassiker", fee = 8000, playTime = 5, sit = true, seats = { Vector2.new(0, 4.3) } },
+	vr = { name = "VR-Welten", fee = 11000, playTime = 9, sit = false, seats = THREE },
+	space = { name = "Galaxie-Flug", fee = 16000, playTime = 8, sit = true, seats = THREE },
 } :: { [string]: StationType }
 
-local SLOT, WHEEL, DICE, CARDS, GEM, CROWN, UP, STAR = "🎰", "🎡", "🎲", "🃏", "💎", "👑", "🏢", "⭐"
+local GAME, CROWN, UP, STAR = "🕹️", "👑", "🏢", "⭐"
 
 -- Reihenfolge = empfohlene Kaufreihenfolge
 Config.Items = {
-	-- Etage 1: Automaten
-	{ id = "slot1", icon = SLOT, name = "Spielautomat", kind = "station", station = "slot", price = 50, x = -25, z = -9 },
-	{ id = "slot2", icon = SLOT, name = "Spielautomat", kind = "station", station = "slot", price = 100, requires = "slot1", x = 25, z = -9 },
-	{ id = "slot3", icon = SLOT, name = "Spielautomat", kind = "station", station = "slot", price = 250, requires = "slot2", x = -25, z = -18 },
-	{ id = "billboard", icon = "📣", name = "Werbetafel", kind = "decor", price = 400, requires = "slot3", x = 26, z = 23, padX = 14, padZ = 22, guestFactor = 0.75, hint = "Mehr Gäste" },
-	{ id = "slot4", icon = SLOT, name = "Spielautomat", kind = "station", station = "slot", price = 600, requires = "slot3", x = 25, z = -18 },
-	{ id = "slot5", icon = SLOT, name = "Spielautomat", kind = "station", station = "slot", price = 800, requires = "slot4", x = -25, z = -27 },
-	{ id = "cashier", icon = "💵", name = "Kassierer", kind = "decor", price = 1000, requires = "slot4", x = 13, z = -2.6, padX = 11, padZ = -8, hint = "Sammelt automatisch ein" },
-	{ id = "slot6", icon = SLOT, name = "Spielautomat", kind = "station", station = "slot", price = 1300, requires = "slot5", x = 25, z = -27 },
-	{ id = "slot7", icon = SLOT, name = "Spielautomat", kind = "station", station = "slot", price = 1600, requires = "slot6", x = -25, z = -36 },
-	{ id = "slot8", icon = SLOT, name = "Spielautomat", kind = "station", station = "slot", price = 2000, requires = "slot7", x = 25, z = -36 },
+	-- Etage 1: Videospiele
+	{ id = "arcade1", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 50, x = -25, z = -9 },
+	{ id = "arcade2", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 100, requires = "arcade1", x = 25, z = -9 },
+	{ id = "arcade3", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 250, requires = "arcade2", x = -25, z = -18 },
+	{ id = "billboard", icon = "📣", name = "Werbetafel", kind = "decor", price = 400, requires = "arcade3", x = 26, z = 23, padX = 14, padZ = 22, guestFactor = 0.75, hint = "Mehr Gäste" },
+	{ id = "arcade4", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 600, requires = "arcade3", x = 25, z = -18 },
+	{ id = "arcade5", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 800, requires = "arcade4", x = -25, z = -27 },
+	{ id = "cashier", icon = "💵", name = "Kassierer", kind = "decor", price = 1000, requires = "arcade4", x = 13, z = -2.6, padX = 11, padZ = -8, hint = "Sammelt automatisch ein" },
+	{ id = "arcade6", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 1300, requires = "arcade5", x = 25, z = -27 },
+	{ id = "arcade7", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 1600, requires = "arcade6", x = -25, z = -36 },
+	{ id = "arcade8", icon = GAME, name = "Videospiel", kind = "station", station = "arcade", price = 2000, requires = "arcade7", x = 25, z = -36 },
 
-	-- Etage 2: Roulette und Würfel
-	{ id = "floor2", icon = UP, name = "2. Etage", kind = "floor", price = 2500, requires = "slot8", x = 0, z = -32, hint = "Roulette und Würfel" },
-	{ id = "roulette1", icon = WHEEL, name = "Roulette-Tisch", kind = "station", station = "roulette", price = 3000, requires = "floor2", floor = 2, x = -17, z = -12 },
-	{ id = "neon", icon = "💡", name = "Neon-Fassade", kind = "decor", price = 6500, requires = "roulette1", x = 0, z = 0, padX = 14, padZ = 6, guestFactor = 0.75, hint = "Mehr Gäste" },
-	{ id = "car", icon = "🚗", name = "Stadtflitzer", kind = "car", price = 5000, requires = "roulette1", x = 33.6, z = 13, hint = "Dein erstes Auto", keep = true },
-	{ id = "roulette2", icon = WHEEL, name = "Roulette-Tisch", kind = "station", station = "roulette", price = 9000, requires = "roulette1", floor = 2, x = 17, z = -12 },
-	{ id = "dice1", icon = DICE, name = "Würfeltisch", kind = "station", station = "dice", price = 13000, requires = "roulette2", floor = 2, x = -17, z = -31 },
+	-- Etage 2: Airhockey und Tanzen
+	{ id = "floor2", icon = UP, name = "2. Etage", kind = "floor", price = 2500, requires = "arcade8", x = 0, z = -32, hint = "Airhockey und Tanzen" },
+	{ id = "hockey1", icon = "🏒", name = "Airhockey", kind = "station", station = "hockey", price = 3000, requires = "floor2", floor = 2, x = -17, z = -12 },
+	{ id = "neon", icon = "💡", name = "Neon-Fassade", kind = "decor", price = 6500, requires = "hockey1", x = 0, z = 0, padX = 14, padZ = 6, guestFactor = 0.75, hint = "Mehr Gäste" },
+	{ id = "car", icon = "🚗", name = "Stadtflitzer", kind = "car", price = 5000, requires = "hockey1", x = 33.6, z = 13, hint = "Dein erstes Auto", keep = true },
+	{ id = "hockey2", icon = "🏒", name = "Airhockey", kind = "station", station = "hockey", price = 9000, requires = "hockey1", floor = 2, x = 17, z = -12 },
+	{ id = "dance1", icon = "🕺", name = "Tanzbühne", kind = "station", station = "dance", price = 13000, requires = "hockey2", floor = 2, x = -17, z = -31 },
 	{ id = "snacks", icon = "🍿", name = "Snackbar", kind = "decor", price = 16000, requires = "neon", x = -21, z = 12, padX = -12, padZ = 14, incomeBonus = 0.15, hint = "+15 % Einnahmen" },
 	{ id = "garage", icon = "🏠", name = "Garage", kind = "decor", price = 18000, requires = "car", x = 44, z = -12, padX = 44, padZ = 22, hint = "Fahrten bringen doppelt", keep = true },
-	{ id = "dice2", icon = DICE, name = "Würfeltisch", kind = "station", station = "dice", price = 20000, requires = "dice1", floor = 2, x = 17, z = -31 },
+	{ id = "dance2", icon = "🕺", name = "Tanzbühne", kind = "station", station = "dance", price = 20000, requires = "dance1", floor = 2, x = 17, z = -31 },
 
-	-- Etage 3: Karten
-	{ id = "floor3", icon = UP, name = "3. Etage", kind = "floor", price = 32000, requires = "dice2", floor = 2, x = 0, z = -32, hint = "Blackjack und Poker" },
-	{ id = "blackjack1", icon = CARDS, name = "Blackjack-Tisch", kind = "station", station = "blackjack", price = 45000, requires = "floor3", floor = 3, x = -17, z = -12 },
-	{ id = "limo", icon = "🚘", name = "Limousinen-Service", kind = "decor", price = 60000, requires = "blackjack1", x = -20, z = 25, padX = -7.5, padZ = 24, guestFactor = 0.75, hint = "Mehr Gäste" },
-	{ id = "blackjack2", icon = CARDS, name = "Blackjack-Tisch", kind = "station", station = "blackjack", price = 80000, requires = "blackjack1", floor = 3, x = 17, z = -12 },
+	-- Etage 3: Rennen und Flipper
+	{ id = "floor3", icon = UP, name = "3. Etage", kind = "floor", price = 32000, requires = "dance2", floor = 2, x = 0, z = -32, hint = "Rennen und Flipper" },
+	{ id = "racing1", icon = "🏁", name = "Rennsimulator", kind = "station", station = "racing", price = 45000, requires = "floor3", floor = 3, x = -17, z = -12 },
+	{ id = "limo", icon = "🚘", name = "Limousinen-Service", kind = "decor", price = 60000, requires = "racing1", x = -20, z = 25, padX = -7.5, padZ = 24, guestFactor = 0.75, hint = "Mehr Gäste" },
+	{ id = "racing2", icon = "🏁", name = "Rennsimulator", kind = "station", station = "racing", price = 80000, requires = "racing1", floor = 3, x = 17, z = -12 },
 	{ id = "car2", icon = "🏎️", name = "Sportwagen", kind = "car", price = 100000, requires = "garage", x = 33.6, z = 13, hint = "Viel schneller", keep = true },
-	{ id = "poker1", icon = CARDS, name = "Poker-Tisch", kind = "station", station = "poker", price = 120000, requires = "blackjack2", floor = 3, x = -17, z = -31 },
+	{ id = "pinball1", icon = "🌟", name = "Flipper-Ecke", kind = "station", station = "pinball", price = 120000, requires = "racing2", floor = 3, x = -17, z = -31 },
 	{ id = "fountain", icon = "⛲", name = "Springbrunnen", kind = "decor", price = 150000, requires = "limo", x = 21, z = 12, padX = 10.5, padZ = 14, incomeBonus = 0.2, hint = "+20 % Einnahmen" },
-	{ id = "poker2", icon = CARDS, name = "Poker-Tisch", kind = "station", station = "poker", price = 180000, requires = "poker1", floor = 3, x = 17, z = -31 },
+	{ id = "pinball2", icon = "🌟", name = "Flipper-Ecke", kind = "station", station = "pinball", price = 180000, requires = "pinball1", floor = 3, x = 17, z = -31 },
 
-	-- Etage 4: VIP-Lounge
-	{ id = "floor4", icon = UP, name = "VIP-Lounge", kind = "floor", price = 260000, requires = "poker2", floor = 3, x = 0, z = -32, hint = "4. Etage" },
-	{ id = "goldslot1", icon = GEM, name = "Goldautomat", kind = "station", station = "goldslot", price = 350000, requires = "floor4", floor = 4, x = -25, z = -31 },
-	{ id = "vip", icon = STAR, name = "VIP-Eingang", kind = "decor", price = 450000, requires = "goldslot1", x = 0, z = 0, padX = -14, padZ = 6, hint = "VIP-Gäste zahlen dreifach" },
-	{ id = "goldslot2", icon = GEM, name = "Goldautomat", kind = "station", station = "goldslot", price = 480000, requires = "goldslot1", floor = 4, x = 25, z = -31 },
-	{ id = "baccarat", icon = CARDS, name = "Baccarat-Tisch", kind = "station", station = "baccarat", price = 700000, requires = "goldslot2", floor = 4, x = -17, z = -12 },
+	-- Etage 4: Galaxie-Lounge
+	{ id = "floor4", icon = UP, name = "Galaxie-Lounge", kind = "floor", price = 260000, requires = "pinball2", floor = 3, x = 0, z = -32, hint = "4. Etage" },
+	{ id = "retro1", icon = "🐲", name = "Goldener Klassiker", kind = "station", station = "retro", price = 350000, requires = "floor4", floor = 4, x = -25, z = -31 },
+	{ id = "vip", icon = STAR, name = "VIP-Eingang", kind = "decor", price = 450000, requires = "retro1", x = 0, z = 0, padX = -14, padZ = 6, hint = "VIP-Gäste zahlen dreifach" },
+	{ id = "retro2", icon = "🐲", name = "Goldener Klassiker", kind = "station", station = "retro", price = 480000, requires = "retro1", floor = 4, x = 25, z = -31 },
+	{ id = "vr", icon = "🥽", name = "VR-Welten", kind = "station", station = "vr", price = 700000, requires = "retro2", floor = 4, x = -17, z = -12 },
 	{ id = "car3", icon = "🏆", name = "Goldener Supersportwagen", kind = "car", price = 900000, requires = "car2", x = 33.6, z = 13, hint = "Schnellstes Auto", keep = true },
-	{ id = "wheel", icon = WHEEL, name = "Glücksrad", kind = "station", station = "wheel", price = 1000000, requires = "baccarat", floor = 4, x = 17, z = -12 },
-	{ id = "gold", icon = CROWN, name = "Goldene Fassade", kind = "decor", price = 1800000, requires = "wheel", x = 0, z = 0, padX = 0, padZ = 16, guestFactor = 0.8, incomeBonus = 0.25, hint = "Mehr Gäste, +25 %" },
+	{ id = "space", icon = "🚀", name = "Galaxie-Flug", kind = "station", station = "space", price = 1000000, requires = "vr", floor = 4, x = 17, z = -12 },
+	{ id = "gold", icon = CROWN, name = "Goldene Fassade", kind = "decor", price = 1800000, requires = "space", x = 0, z = 0, padX = 0, padZ = 16, guestFactor = 0.8, incomeBonus = 0.25, hint = "Mehr Gäste, +25 %" },
 } :: { Item }
 
 -- Zehn Grundstücke, fünf nebeneinander auf jeder Straßenseite.

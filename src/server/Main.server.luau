@@ -29,7 +29,7 @@ local carRemote = remote("AutoHolen")
 remotes.Parent = ReplicatedStorage
 
 type Plot = { cf: CFrame, spawn: SpawnLocation, owner: Player? }
-type Session = { plot: Plot, casino: Tycoon.Tycoon?, token: string? }
+type Session = { plot: Plot, arcade: Tycoon.Tycoon?, token: string? }
 
 local plotXs = {}
 for i = 1, Config.PlotsPerSide do
@@ -73,7 +73,7 @@ local function onPlayer(player: Player)
 		return
 	end
 	plot.owner = player
-	local session: Session = { plot = plot, casino = nil, token = nil }
+	local session: Session = { plot = plot, arcade = nil, token = nil }
 	sessions[player] = session
 	player.RespawnLocation = plot.spawn
 	if player.Character then
@@ -110,7 +110,7 @@ local function onPlayer(player: Player)
 	local offline = DataService.offline(data, os.time())
 	data.cash += offline
 	session.token = if canSave then loaded.token else nil
-	session.casino = Tycoon.new(player, plot.cf, data, {
+	session.arcade = Tycoon.new(player, plot.cf, data, {
 		notify = function(kind, text)
 			notifyRemote:FireClient(player, kind, text)
 		end,
@@ -125,7 +125,7 @@ local function onPlayer(player: Player)
 	if not canSave then
 		notifyRemote:FireClient(player, "fehler", "Spielstand nicht erreichbar. Diese Runde wird nicht gespeichert.")
 	elseif offline > 0 then
-		notifyRemote:FireClient(player, "kauf", `Während du weg warst, hat dein Casino {Format.money(offline)} verdient!`)
+		notifyRemote:FireClient(player, "kauf", `Während du weg warst, hat deine Arcade {Format.money(offline)} verdient!`)
 	end
 end
 
@@ -141,11 +141,11 @@ local function onLeave(player: Player)
 		return
 	end
 	sessions[player] = nil
-	local casino = session.casino
+	local arcade = session.arcade
 	-- erst Stand nehmen und Grundstück freigeben, dann in Ruhe speichern
-	local snapshot = casino and casino:snapshot()
-	if casino then
-		casino:destroy()
+	local snapshot = arcade and arcade:snapshot()
+	if arcade then
+		arcade:destroy()
 	end
 	session.plot.owner = nil
 	if snapshot and session.token then
@@ -161,15 +161,15 @@ end
 
 rebirthRemote.OnServerEvent:Connect(function(player)
 	local session = sessions[player]
-	if session and session.casino then
-		session.casino:rebirth()
+	if session and session.arcade then
+		session.arcade:rebirth()
 	end
 end)
 
 dailyRemote.OnServerEvent:Connect(function(player)
 	local session = sessions[player]
-	if session and session.casino then
-		session.casino:claimDaily()
+	if session and session.arcade then
+		session.arcade:claimDaily()
 	end
 end)
 
@@ -177,9 +177,9 @@ local lastCarCall: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: 
 carRemote.OnServerEvent:Connect(function(player)
 	local session = sessions[player]
 	local now = os.clock()
-	if session and session.casino and now - (lastCarCall[player] or -10) > 3 then
+	if session and session.arcade and now - (lastCarCall[player] or -10) > 3 then
 		lastCarCall[player] = now
-		session.casino:parkCar()
+		session.arcade:parkCar()
 	end
 end)
 
@@ -197,8 +197,8 @@ task.spawn(function()
 	while true do
 		task.wait(AUTOSAVE)
 		for player, session in table.clone(sessions) do
-			if session.casino and session.token then
-				task.spawn(save, player, session.token, session.casino:snapshot(), false)
+			if session.arcade and session.token then
+				task.spawn(save, player, session.token, session.arcade:snapshot(), false)
 			end
 		end
 	end
@@ -208,11 +208,11 @@ while true do
 	task.wait(TICK)
 	local now = Workspace:GetServerTimeNow()
 	for player, session in sessions do
-		local casino = session.casino
-		if casino then
+		local arcade = session.arcade
+		if arcade then
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
-			casino:step(now, if root and root:IsA("BasePart") then root.Position else nil)
+			arcade:step(now, if root and root:IsA("BasePart") then root.Position else nil)
 			updateBoard(player)
 		end
 	end

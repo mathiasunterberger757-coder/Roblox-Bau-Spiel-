@@ -1,10 +1,15 @@
 {
-  "name": "CasinoTycoon",
+  "name": "ArcadeTycoon",
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"
+      }
+    },
+    "ReplicatedFirst": {
+      "First": {
+        "$path": "src/first"
       }
     },
     "ServerScriptService": {
@@ -26,7 +31,7 @@
     },
     "Lighting": {
       "$properties": {
-        "ClockTime": 17.8,
+        "ClockTime": 18.1,
         "GeographicLatitude": 20,
         "Brightness": 1.8,
         "ExposureCompensation": 0.2,
@@ -78,8 +83,8 @@
       "Farben": {
         "$className": "ColorCorrectionEffect",
         "$properties": {
-          "Contrast": 0.02,
-          "Saturation": -0.05,
+          "Contrast": 0.08,
+          "Saturation": 0.12,
           "TintColor": [
             1,
             0.99,

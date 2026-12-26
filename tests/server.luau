@@ -75,23 +75,23 @@ local players = {}
 for id = 1, 11 do players[id] = newPlayer(id); joined:Fire(players[id]) end
 for id = 1, 10 do assert(players[id]:GetAttribute("Bereit"), "Spieler " .. id .. " nicht bereit"); assert(not kicked[id]) end
 assert(kicked[11], "elfter Spieler müsste abgewiesen werden")
-local folder = env.workspace:FindFirstChild("Casino_1")
+local folder = env.workspace:FindFirstChild("Arcade_1")
 players[1].Character = Instance.new("Model")
 local foot = Instance.new("Part")
 foot.Parent = players[1].Character
 env.signal(folder:FindFirstChild("Kaufplatte", true):FindFirstChild("Platte"), "Touched"):Fire(foot)
 assert(players[1]:GetAttribute("Geld") == 0 and sent > 0, "Kauf")
 advance(70)
-assert(saved["1"].data.owned.slot1 and saved["1"].data.cash > 0, "Autospeichern")
+assert(saved["1"].data.owned.arcade1 and saved["1"].data.cash > 0, "Autospeichern")
 assert(players[1]:FindFirstChild("leaderstats"):FindFirstChild("Geld").Value == "60 $", "Lohn des ersten Auftrags")
 
 players[1].Parent = nil
 left:Fire(players[1])
-assert(saved["1"].lock == nil and not env.workspace:FindFirstChild("Casino_1"), "Verlassen räumt auf")
+assert(saved["1"].lock == nil and not env.workspace:FindFirstChild("Arcade_1"), "Verlassen räumt auf")
 local again = newPlayer(1)
 joined:Fire(again)
 assert(again:GetAttribute("Geld") > 0 and not kicked[1], "Wiederkommen")
-assert(env.workspace:FindFirstChild("Casino_1"):FindFirstChild("Geraet"))
+assert(env.workspace:FindFirstChild("Arcade_1"):FindFirstChild("Geraet"))
 globals.task.spawn(close)
 for id = 1, 10 do assert(saved[tostring(id)].lock == nil, "Herunterfahren speichert " .. id) end
 print("Server-Test bestanden")

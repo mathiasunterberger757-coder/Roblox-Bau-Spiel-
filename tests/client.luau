@@ -1,4 +1,4 @@
--- Startet die Client-Module gegen ein echtes, vom Servercode gebautes Casino
+-- Startet die Client-Module gegen eine echte, vom Servercode gebaute Arcade
 -- und lässt sie ein paar Sekunden laufen. Fängt Tippfehler und falsche Eigenschaften.
 local env = require("./env")
 local fs = require("@lune/fs")
@@ -77,12 +77,12 @@ function storage.WaitForChild(_, name)
 	return { WaitForChild = function(_, n) return remote(n) end }
 end
 
--- Casino mit allem, eine Minute vorgespult
+-- Arcade mit allem, eine Minute vorgespult
 local data = Tycoon.newData()
 for _, item in Config.Items do if item.id ~= "gold" then data.owned[item.id] = true end end
 data.cash = 5e6
-local casino = Tycoon.new(player, CFrame.new(0, 0, -48), data, { notify = function() end, collected = function() end, now = os.time })
-for _ = 1, 240 do now += 0.25; casino:step(now, nil) end
+local arcade = Tycoon.new(player, CFrame.new(0, 0, -48), data, { notify = function() end, collected = function() end, now = os.time })
+for _ = 1, 240 do now += 0.25; arcade:step(now, nil) end
 
 local modules = {}
 local function load(name)
@@ -105,13 +105,13 @@ end
 load("Main.client")
 for _ = 1, 120 do
 	now += 1 / 30
-	casino:step(now, nil)
+	arcade:step(now, nil)
 	frames:Fire(1 / 30)
 end
 remote("Meldung").OnClientEvent:Fire("kauf", "Test")
 remote("Eingesammelt").OnClientEvent:Fire(Vector3.new(0, 5, 0), 1234)
 assert(moved > 1000, "Gäste bewegen sich nicht")
-local hud = playerGui:FindFirstChild("CasinoHud")
+local hud = playerGui:FindFirstChild("ArcadeHud")
 assert(hud and #hud:GetDescendants() > 20, "HUD fehlt")
 local texts = {}
 for _, d in hud:GetDescendants() do

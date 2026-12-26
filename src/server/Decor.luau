@@ -1,5 +1,5 @@
 --!strict
--- Käufe rund ums Casino: Werbung, Personal, Limousine und mehr
+-- Käufe rund um die Arcade: Werbung, Personal, Limousine und mehr
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Figure = require(Shared.Figure)
 local Theme = require(Shared.Theme)
@@ -20,15 +20,15 @@ local BUILD: { [string]: (Model, CFrame) -> () } = {
 			Kit.cylinder(m, cf * CFrame.new(x, 4.5, 0), 9, 0.8, Theme.black, Kit.Metal)
 			Kit.cylinder(m, cf * CFrame.new(x, 0.4, 0), 0.8, 1.8, Theme.marbleDark, Kit.Marble)
 		end
-		Kit.rounded(m, cf * CFrame.new(0, 11.5, 0), Vector3.new(14, 8, 1.2), 0.5, Theme.goldDeep, Kit.Metal)
+		Kit.rounded(m, cf * CFrame.new(0, 11.5, 0), Vector3.new(14, 8, 1.2), 0.5, Theme.plumLight, Kit.Metal)
 		for _, face in { Enum.NormalId.Back, Enum.NormalId.Front } do
 			local back = face == Enum.NormalId.Back
 			local screen = Kit.box(m, cf * CFrame.new(0, 11.5, if back then 0.6 else -0.6), Vector3.new(12.8, 6.8, 0.2), Theme.night)
 			local gui = Kit.surface(screen, face, 25)
 			Kit.gradient(Kit.frame(gui, Color3.new(1, 1, 1), UDim2.fromScale(0, 0), UDim2.fromScale(1, 1)), Color3.fromRGB(190, 40, 120), Theme.night, 45)
-			Kit.goldText(gui, "GRAND CASINO", UDim2.fromScale(0.06, 0.1), UDim2.fromScale(0.88, 0.4))
+			Kit.neonText(gui, "MEGA ARCADE", UDim2.fromScale(0.06, 0.1), UDim2.fromScale(0.88, 0.4))
 			Kit.label(gui, "HEUTE GEÖFFNET", Theme.white, UDim2.fromScale(0.15, 0.52), UDim2.fromScale(0.7, 0.2))
-			Kit.goldText(gui, "♠ ♥ ♦ ♣", UDim2.fromScale(0.25, 0.74), UDim2.fromScale(0.5, 0.2))
+			Kit.neonText(gui, "🕹️ 👾 🏁 🚀", UDim2.fromScale(0.25, 0.74), UDim2.fromScale(0.5, 0.2))
 		end
 		for i = 0, 9 do
 			for _, y in { 7.6, 15.4 } do
@@ -40,7 +40,7 @@ local BUILD: { [string]: (Model, CFrame) -> () } = {
 		Kit.rounded(m, cf * CFrame.new(0, 1.7, -1.4), Vector3.new(9, 3.4, 1.8), 0.6, Theme.woodDark, Kit.Wood)
 		Kit.rounded(m, cf * CFrame.new(0, 3.5, -1.4), Vector3.new(9.6, 0.3, 2.4), 0.8, Theme.marble, Kit.Marble)
 		Kit.box(m, cf * CFrame.new(0, 1.8, -2.33), Vector3.new(6.6, 2, 0.1), Theme.gold, Kit.Metal)
-		Kit.goldText(Kit.surface(Kit.box(m, cf * CFrame.new(0, 1.8, -2.4), Vector3.new(6.2, 1.6, 0.08), Theme.night), Enum.NormalId.Front, 30), "KASSE")
+		Kit.neonText(Kit.surface(Kit.box(m, cf * CFrame.new(0, 1.8, -2.4), Vector3.new(6.2, 1.6, 0.08), Theme.night), Enum.NormalId.Front, 30), "KASSE")
 		for x = -4, 4, 0.8 do -- goldenes Gitter
 			Kit.cylinder(m, cf * CFrame.new(x, 5.6, -1.4), 4, 0.14, Theme.gold, Kit.with(Kit.Metal, SOFT))
 		end
@@ -49,7 +49,7 @@ local BUILD: { [string]: (Model, CFrame) -> () } = {
 		for i = 0, 3 do -- Geldbündel
 			Kit.box(m, cf * CFrame.new(-3.2 + i % 2 * 0.9, 3.8 + math.floor(i / 2) * 0.35, -0.9), Vector3.new(0.8, 0.32, 1.1), Color3.fromRGB(96, 168, 104), SOFT)
 		end
-		staff(m, cf * CFrame.new(0, 0.2, 0.6), Theme.felt, 3, true)
+		staff(m, cf * CFrame.new(0, 0.2, 0.6), Color3.fromRGB(30, 150, 110), 3, true)
 	end,
 	snacks = function(m, cf)
 		Kit.rounded(m, cf * CFrame.new(0, 1.7, 0), Vector3.new(4.4, 3.4, 10), 0.8, Theme.wood, Kit.Wood)
@@ -62,7 +62,7 @@ local BUILD: { [string]: (Model, CFrame) -> () } = {
 			Kit.disc(m, cf * CFrame.new(4, 9.2, -4.9 + i * 1.4) * CFrame.Angles(0, math.pi / 2, 0), 0.2, 1.4, if i % 2 == 0 then Theme.red else Theme.white, Kit.with(Kit.Fabric, SOFT))
 		end
 		local sign = Kit.box(m, cf * CFrame.new(2.3, 1.9, 0), Vector3.new(0.2, 1.8, 7), Theme.night)
-		Kit.goldText(Kit.surface(sign, Enum.NormalId.Right, 30), "SAFT & POPCORN")
+		Kit.neonText(Kit.surface(sign, Enum.NormalId.Right, 30), "SAFT & POPCORN")
 		for i, z in { -3.6, -2.4, -1.2 } do -- Säfte mit Strohhalm
 			Kit.cylinder(m, cf * CFrame.new(1.2, 4.3, z), 1.2, 0.8, ({ Color3.fromRGB(255, 150, 40), Theme.green, Theme.pink })[i], { Transparency = 0.15, CanCollide = false })
 			Kit.cylinder(m, cf * CFrame.new(1.3, 5.2, z) * CFrame.Angles(0.15, 0, 0), 1, 0.1, Theme.white, SOFT)
@@ -142,7 +142,7 @@ local BUILD: { [string]: (Model, CFrame) -> () } = {
 			Kit.box(m, cf * CFrame.new(0, 10.4 - i * 0.42, 10.6), Vector3.new(16.2, 0.36, 0.3), if i % 2 == 0 then Theme.silver else Theme.stone, Kit.with(Kit.Metal, SOFT))
 		end
 		local sign = Kit.box(m, cf * CFrame.new(0, 13.3, 11), Vector3.new(11, 2.6, 0.5), Theme.night)
-		Kit.goldText(Kit.surface(sign, Enum.NormalId.Back, 30), "GARAGE")
+		Kit.neonText(Kit.surface(sign, Enum.NormalId.Back, 30), "GARAGE")
 		for _, y in { 11.95, 14.7 } do
 			Kit.box(m, cf * CFrame.new(0, y, 11), Vector3.new(11.6, 0.22, 0.8), Theme.goldLight, Kit.Neon)
 		end
@@ -179,7 +179,7 @@ local BUILD: { [string]: (Model, CFrame) -> () } = {
 			staff(m, cf * CFrame.new(x * 1.4, 0, 10) * CFrame.Angles(0, math.pi, 0), Theme.black, 1, true, { 0, 0, 0.15, 0.15 })
 		end
 		local arch = Kit.box(m, cf * CFrame.new(0, 13.3, 8.3), Vector3.new(8, 1.7, 0.4), Theme.night)
-		Kit.goldText(Kit.surface(arch, Enum.NormalId.Back, 30), "★ VIP ★")
+		Kit.neonText(Kit.surface(arch, Enum.NormalId.Back, 30), "★ VIP ★")
 		Kit.box(m, cf * CFrame.new(0, 14.3, 8.3), Vector3.new(9.6, 0.25, 0.7), Theme.goldLight, Kit.Neon)
 		Kit.box(m, cf * CFrame.new(0, 12.35, 8.3), Vector3.new(9.6, 0.25, 0.7), Theme.goldLight, Kit.Neon)
 	end,

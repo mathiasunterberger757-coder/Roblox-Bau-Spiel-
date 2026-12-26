@@ -19,6 +19,16 @@ export type LoadResult = {
 	token: string, -- gehört genau zu dieser Sitzung und wird beim Speichern geprüft
 }
 
+-- Kennungen aus der ersten Fassung des Spiels, damit alte Spielstände weiter gelten
+local OLD_IDS: { [string]: string } = {
+	hockey1 = "roulette1", hockey2 = "roulette2", dance1 = "dice1", dance2 = "dice2",
+	racing1 = "blackjack1", racing2 = "blackjack2", pinball1 = "poker1", pinball2 = "poker2",
+	retro1 = "goldslot1", retro2 = "goldslot2", vr = "baccarat", space = "wheel",
+}
+for i = 1, 8 do
+	OLD_IDS["arcade" .. i] = "slot" .. i
+end
+
 local store: DataStore? = nil
 
 local function getStore(): DataStore?
@@ -52,15 +62,17 @@ function DataService.clean(raw: any): Tycoon.Data
 		(data :: any)[key] = math.floor(number(raw[key], 0))
 	end
 	for _, item in Config.Items do
-		if type(raw.owned) == "table" and raw.owned[item.id] == true then
+		local old = OLD_IDS[item.id] or item.id
+		if type(raw.owned) == "table" and (raw.owned[item.id] == true or raw.owned[old] == true) then
 			data.owned[item.id] = true
 		end
-		if item.kind == "station" and type(raw.levels) == "table" and raw.levels[item.id] then
-			data.levels[item.id] = math.clamp(math.floor(number(raw.levels[item.id], 1)), 1, Config.MaxLevel)
+		local level = type(raw.levels) == "table" and (raw.levels[item.id] or raw.levels[old])
+		if item.kind == "station" and level then
+			data.levels[item.id] = math.clamp(math.floor(number(level, 1)), 1, Config.MaxLevel)
 		end
 	end
 	-- wer keinen Automaten besitzt, muss sich immer den ersten Automaten leisten können
-	if not data.owned.slot1 then
+	if not data.owned.arcade1 then
 		data.cash = math.max(data.cash, Config.StartCash)
 	end
 	return data

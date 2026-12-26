@@ -2,9 +2,9 @@
 -- Farben für Welt und Oberfläche
 local rgb = Color3.fromRGB
 return {
-	night = rgb(22, 14, 36),
-	plum = rgb(58, 26, 82),
-	plumLight = rgb(98, 48, 132),
+	night = rgb(14, 14, 38),
+	plum = rgb(46, 36, 112),
+	plumLight = rgb(98, 76, 210),
 	marble = rgb(206, 198, 188),
 	marbleDark = rgb(40, 34, 48),
 	gold = rgb(228, 176, 76),
@@ -14,10 +14,6 @@ return {
 	bronze = rgb(170, 104, 62),
 	red = rgb(200, 30, 54),
 	redDeep = rgb(112, 16, 36),
-	felt = rgb(14, 104, 70),
-	feltBlue = rgb(24, 64, 140),
-	feltRed = rgb(130, 24, 44),
-	feltViolet = rgb(84, 36, 128),
 	wood = rgb(92, 50, 30),
 	woodDark = rgb(54, 28, 20),
 	black = rgb(24, 22, 30),

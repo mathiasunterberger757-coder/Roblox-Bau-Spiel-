@@ -1,5 +1,5 @@
 --!strict
--- Das Casino eines Spielers: Käufe, Geräte, Gäste, Einnahmen.
+-- Die Arcade eines Spielers: Käufe, Geräte, Gäste, Einnahmen.
 -- Die Uhrzeit kommt von außen (`now`), dadurch lässt sich alles im Test vorspulen.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
@@ -39,6 +39,7 @@ type Station = {
 	cf: CFrame,
 	model: Model,
 	label: TextLabel,
+	tag: TextLabel, -- Stufe und Preis der nächsten Verbesserung
 	prompt: ProximityPrompt,
 	till: number,
 	busy: number,
@@ -63,6 +64,12 @@ export type Hooks = {
 	now: () -> number,
 }
 
+-- "Lena" wird zu "LENAS ARCADE", "Mathias" zu "MATHIAS' ARCADE"
+function Tycoon.title(name: string): string
+	local upper = string.upper(name)
+	return upper .. (if string.find(upper, "[SXZ]$") then "' ARCADE" else "S ARCADE")
+end
+
 function Tycoon.newData(): Data
 	return { cash = Config.StartCash, owned = {}, levels = {}, rebirths = 0, lastSeen = 0, quest = 1, questBase = 0, guests = 0, rides = 0, upgrades = 0, dailyDay = 0, dailyStreak = 0 }
 end
@@ -76,13 +83,17 @@ function Tycoon.new(player: Player, cf: CFrame, data: Data, hooks: Hooks)
 	self.destroyed = false
 
 	local folder = Instance.new("Folder")
-	folder.Name = "Casino_" .. player.UserId
+	folder.Name = "Arcade_" .. player.UserId
 	folder:SetAttribute("Besitzer", player.UserId)
 	self.folder = folder
 	local pads = Instance.new("Folder")
 	pads.Name = "Kaufplatten"
 	pads.Parent = folder
 	self.padFolder = pads
+	local previews = Instance.new("Folder")
+	previews.Name = "Vorschau"
+	previews.Parent = folder
+	self.previewFolder = previews
 	local guests = Instance.new("Folder")
 	guests.Name = "Gaeste"
 	guests.Parent = folder
@@ -92,6 +103,7 @@ function Tycoon.new(player: Player, cf: CFrame, data: Data, hooks: Hooks)
 	self.stations = {} :: { [string]: Station }
 	self.guests = {} :: { Guest }
 	self.pads = {} :: { [string]: Model }
+	self.previews = {} :: { [string]: Model }
 	self.decor = {} :: { [string]: Model }
 	self.building = nil :: Model?
 	self.board = nil :: Part?
@@ -140,6 +152,13 @@ function Tycoon.publish(self: Tycoon)
 	player:SetAttribute("GoldeneFassade", data.owned.gold == true)
 	player:SetAttribute("HatAuto", data.owned.car == true)
 	player:SetAttribute("Gaeste", #self.guests)
+	local bought = {}
+	for _, item in Config.Items do
+		if data.owned[item.id] then
+			table.insert(bought, item.id)
+		end
+	end
+	player:SetAttribute("Besitz", table.concat(bought, ","))
 
 	local machines = 0
 	for _ in self.stations do
@@ -166,7 +185,7 @@ function Tycoon.rebuildShell(self: Tycoon)
 	local floors = Economy.floorCount(owned)
 	local model = Building.build(self.cf, {
 		floors = floors,
-		title = string.upper(self.player.DisplayName) .. "S CASINO",
+		title = Tycoon.title(self.player.DisplayName),
 		neon = owned.neon == true,
 		gold = owned.gold == true,
 		onLift = function(player, level)
@@ -210,11 +229,15 @@ function Tycoon.refreshPrompt(self: Tycoon, station: Station)
 	station.prompt.ObjectText = `{station.info.name} (Stufe {level})`
 	if cost then
 		station.prompt.ActionText = `Verbessern: {Format.money(cost)}`
+		station.tag.Text = `⬆ Stufe {level + 1}: {Format.money(cost)}`
+	else
+		station.tag.Text = "★ Höchste Stufe ★"
 	end
+	station.model:SetAttribute("VerbessernKosten", cost)
 end
 
-function Tycoon.stationModel(self: Tycoon, id: string, kind: string, cf: CFrame): (Model, TextLabel, ProximityPrompt)
-	local model = Stations.build(kind, cf, self:level(id))
+function Tycoon.stationModel(self: Tycoon, id: string, kind: string, cf: CFrame): (Model, TextLabel, TextLabel, ProximityPrompt)
+	local model = Stations.build(kind, cf, self:level(id), tonumber(id:match("%d+")) or 1)
 	model:SetAttribute("Art", kind)
 	model:SetAttribute("Belegt", 0)
 
@@ -222,17 +245,18 @@ function Tycoon.stationModel(self: Tycoon, id: string, kind: string, cf: CFrame)
 	local anchor = Kit.box(model, cf * CFrame.new(0, 3.5, -2), Vector3.new(1, 1, 1), Theme.gold, { Transparency = 1, CanCollide = false, CanTouch = false, CanQuery = false, Name = "Anker" })
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Kasse"
-	gui.Size = UDim2.fromScale(7, 1.5)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, if kind == "wheel" then 12 elseif kind == "goldslot" then 10 elseif kind == "slot" then 7.8 else 5.5, 0)
-	gui.MaxDistance = 70
+	gui.Size = UDim2.fromScale(7.5, 2.7)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, Stations.LabelHeight[kind] - 3.5, 0)
+	gui.MaxDistance = 75
 	gui.LightInfluence = 0
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
-	label.TextScaled = true
-	label.TextStrokeTransparency = 0.2
-	label.Parent = gui
+	local label = Kit.label(gui, "", Theme.goldLight, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.55))
+	Kit.stroke(label, Theme.night, 2)
+	-- Preisschild für die nächste Verbesserung, die Clients färben es grün, sobald das Geld reicht
+	local pill = Kit.frame(gui, Theme.night, UDim2.fromScale(0.06, 0.58), UDim2.fromScale(0.88, 0.4), 0.5)
+	pill.Name = "Preisschild"
+	pill.BackgroundTransparency = 0.15
+	Kit.stroke(pill, Theme.cyan, 1.5)
+	local tag = Kit.label(pill, "", Theme.white, UDim2.fromScale(0.07, 0.12), UDim2.fromScale(0.86, 0.76))
 	gui.Parent = anchor
 
 	local prompt = Instance.new("ProximityPrompt")
@@ -246,7 +270,7 @@ function Tycoon.stationModel(self: Tycoon, id: string, kind: string, cf: CFrame)
 		end
 	end)
 	model.Parent = self.folder
-	return model, label, prompt
+	return model, label, tag, prompt
 end
 
 function Tycoon.addStation(self: Tycoon, item: Config.Item)
@@ -254,7 +278,7 @@ function Tycoon.addStation(self: Tycoon, item: Config.Item)
 	local info = Config.Stations[kind]
 	local at = self.cf * Vector3.new(item.x, floorY(item), item.z)
 	local cf = CFrame.lookAt(at, self.cf * Vector3.new(0, floorY(item), item.z))
-	local model, label, prompt = self:stationModel(item.id, kind, cf)
+	local model, label, tag, prompt = self:stationModel(item.id, kind, cf)
 	local station: Station = {
 		id = item.id,
 		item = item,
@@ -262,6 +286,7 @@ function Tycoon.addStation(self: Tycoon, item: Config.Item)
 		cf = cf,
 		model = model,
 		label = label,
+		tag = tag,
 		prompt = prompt,
 		till = 0,
 		busy = 0,
@@ -291,13 +316,20 @@ function Tycoon.padPosition(self: Tycoon, item: Config.Item): CFrame
 end
 
 function Tycoon.refreshPads(self: Tycoon)
+	local owned = self.data.owned
 	for id, pad in self.pads do
-		if not Economy.isAvailable(self.data.owned, id) then
+		if not Economy.isAvailable(owned, id) then
 			pad:Destroy()
 			self.pads[id] = nil
 		end
 	end
-	for _, item in Economy.available(self.data.owned) do
+	local used: { [string]: boolean } = {} -- Stellen, an denen schon ein Preis steht
+	local function key(item: Config.Item): string
+		local at = self.cf:PointToObjectSpace(self:padPosition(item).Position)
+		return `{math.round(at.X)}/{math.round(at.Y)}/{math.round(at.Z)}`
+	end
+	for _, item in Economy.available(owned) do
+		used[key(item)] = true
 		if not self.pads[item.id] then
 			local id = item.id
 			local pad, plate = Building.pad(self:padPosition(item), item.name, Format.money(item.price), item.hint, item.icon)
@@ -313,6 +345,29 @@ function Tycoon.refreshPads(self: Tycoon)
 					self:buy(id)
 				end
 			end)
+		end
+	end
+
+	-- kleine Preisschilder für alles, was auf den gebauten Etagen noch kommt
+	local floors = Economy.floorCount(owned)
+	local wanted: { [string]: boolean } = {}
+	for _, item in Config.Items do
+		if not owned[item.id] and not self.pads[item.id] and (item.floor or 1) <= floors then
+			local at = key(item)
+			if not used[at] then
+				used[at], wanted[item.id] = true, true
+				if not self.previews[item.id] then
+					local preview = Building.preview(self:padPosition(item), item.name, Format.money(item.price), item.icon)
+					preview.Parent = self.previewFolder
+					self.previews[item.id] = preview
+				end
+			end
+		end
+	end
+	for id, preview in self.previews do
+		if not wanted[id] then
+			preview:Destroy()
+			self.previews[id] = nil
 		end
 	end
 end
@@ -331,6 +386,10 @@ function Tycoon.rebuild(self: Tycoon)
 	table.clear(self.stations)
 	table.clear(self.decor)
 	table.clear(self.pads)
+	for _, preview in self.previews do
+		preview:Destroy()
+	end
+	table.clear(self.previews)
 	self:rebuildShell()
 	for _, item in Config.Items do
 		if self.data.owned[item.id] then
@@ -395,7 +454,7 @@ function Tycoon.upgrade(self: Tycoon, id: string): boolean
 	if level + 1 == 5 or level + 1 == 10 then
 		-- neue Optik (Silber, Gold)
 		station.model:Destroy()
-		station.model, station.label, station.prompt = self:stationModel(id, station.item.station :: string, station.cf)
+		station.model, station.label, station.tag, station.prompt = self:stationModel(id, station.item.station :: string, station.cf)
 	end
 	self:refreshStation(station)
 	self:refreshPrompt(station)
@@ -483,8 +542,8 @@ function Tycoon.stepRide(self: Tycoon, now: number)
 		self:setMarker(stop, "👥 Gäste abholen")
 	elseif self.ridePhase == "pickup" and flatDistance(position, stop) < Config.RideRadius then
 		self.ridePhase = "deliver"
-		self:setMarker(dropOff, "🎰 Gäste absetzen")
-		self.hooks.notify("fahrt", "Gäste eingestiegen! Bring sie zu deinem Casino.")
+		self:setMarker(dropOff, "🕹️ Gäste absetzen")
+		self.hooks.notify("fahrt", "Gäste eingestiegen! Bring sie zu deiner Arcade.")
 	elseif self.ridePhase == "deliver" and flatDistance(position, dropOff) < Config.RideRadius then
 		local reward = Economy.rideReward(self.data.owned, self:perMinute())
 		self.ridePhase = "wait"

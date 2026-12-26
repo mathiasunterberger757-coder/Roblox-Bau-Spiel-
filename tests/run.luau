@@ -28,17 +28,17 @@ local function eq(a, b, note)
 end
 
 local nextId = 0
-local function newCasino(data, cf)
+local function newArcade(data, cf)
 	nextId += 1
 	local player = { UserId = nextId, DisplayName = "Test", attributes = {}, Character = nil }
 	function player:SetAttribute(name, value) self.attributes[name] = value end
 	local log = { notes = {}, collected = 0 }
-	local casino = Tycoon.new(player, cf or CFrame.new(84, 0, 48) * CFrame.Angles(0, math.pi, 0), data or Tycoon.newData(), {
+	local arcade = Tycoon.new(player, cf or CFrame.new(84, 0, 48) * CFrame.Angles(0, math.pi, 0), data or Tycoon.newData(), {
 		notify = function(kind, text) table.insert(log.notes, { kind, text }) end,
 		collected = function(_, amount) log.collected += amount end,
 		now = function() return 1000 end,
 	})
-	return casino, player, log
+	return arcade, player, log
 end
 
 local function everything()
@@ -104,97 +104,115 @@ test("Weg kodieren, dekodieren, ablaufen", function()
 end)
 
 test("Kaufen zieht Geld ab, baut auf und lehnt Unerlaubtes ab", function()
-	local casino = newCasino()
-	eq(casino:buy("slot2"), false, "Vorgänger fehlt")
-	eq(casino:buy("quatsch"), false)
-	eq(casino:buy("slot1"), true)
-	eq(casino.data.cash, 0)
-	eq(casino:buy("slot1"), false, "doppelt")
-	eq(casino:buy("slot2"), false, "kein Geld")
-	assert(casino.stations.slot1)
+	local arcade = newArcade()
+	eq(arcade:buy("arcade2"), false, "Vorgänger fehlt")
+	eq(arcade:buy("quatsch"), false)
+	eq(arcade:buy("arcade1"), true)
+	eq(arcade.data.cash, 0)
+	eq(arcade:buy("arcade1"), false, "doppelt")
+	eq(arcade:buy("arcade2"), false, "kein Geld")
+	assert(arcade.stations.arcade1)
+end)
+
+test("Preise: jeder sichtbare Kauf und jede Verbesserung hat ein Preisschild", function()
+	local arcade = newArcade()
+	local function count(list) local n = 0; for _ in list do n += 1 end; return n end
+	eq(arcade.previews.arcade1, nil, "steht schon auf der Kaufplatte")
+	assert(arcade.previews.arcade2 and arcade.previews.floor2 and not arcade.previews.hockey1)
+	arcade.data.cash = 1e9
+	for _, item in Config.Items do
+		eq(arcade:buy(item.id), true, item.id)
+		eq(arcade.previews[item.id], nil, "gekauft")
+		for id in arcade.pads do eq(arcade.previews[id], nil, "doppeltes Schild") end
+	end
+	eq(count(arcade.previews), 0); eq(#arcade.previewFolder:GetChildren(), 0)
+	local machine = arcade.stations.arcade1
+	eq(machine.tag.Text, "⬆ Stufe 2: 60 $"); eq(machine.model:GetAttribute("VerbessernKosten"), 60)
+	for _ = 1, 9 do arcade:upgrade("arcade1") end
+	eq(machine.tag.Text, "★ Höchste Stufe ★")
 end)
 
 test("Kaufplatte: nur der Besitzer kauft durch Berühren", function()
-	local casino, player = newCasino()
+	local arcade, player = newArcade()
 	player.Character = Instance.new("Model")
 	local foot, stranger = Instance.new("Part"), Instance.new("Part")
 	foot.Parent = player.Character
-	local plate = casino.pads.slot1:FindFirstChild("Platte")
+	local plate = arcade.pads.arcade1:FindFirstChild("Platte")
 	env.signal(plate, "Touched"):Fire(stranger)
-	eq(casino.data.owned.slot1, nil)
+	eq(arcade.data.owned.arcade1, nil)
 	env.signal(plate, "Touched"):Fire(foot)
-	eq(casino.data.owned.slot1, true)
+	eq(arcade.data.owned.arcade1, true)
 end)
 
 test("Verbessern: Preis, Höchststufe, fremde Spieler", function()
 	local data = Tycoon.newData()
-	data.owned.slot1, data.cash = true, 1e9
-	local casino, player = newCasino(data)
-	env.signal(casino.stations.slot1.prompt, "Triggered"):Fire({})
-	eq(casino:level("slot1"), 1)
-	env.signal(casino.stations.slot1.prompt, "Triggered"):Fire(player)
-	eq(casino:level("slot1"), 2)
-	for _ = 1, 20 do casino:upgrade("slot1") end
-	eq(casino:level("slot1"), Config.MaxLevel)
-	eq(casino.stations.slot1.prompt.Enabled, false)
+	data.owned.arcade1, data.cash = true, 1e9
+	local arcade, player = newArcade(data)
+	env.signal(arcade.stations.arcade1.prompt, "Triggered"):Fire({})
+	eq(arcade:level("arcade1"), 1)
+	env.signal(arcade.stations.arcade1.prompt, "Triggered"):Fire(player)
+	eq(arcade:level("arcade1"), 2)
+	for _ = 1, 20 do arcade:upgrade("arcade1") end
+	eq(arcade:level("arcade1"), Config.MaxLevel)
+	eq(arcade.stations.arcade1.prompt.Enabled, false)
 end)
 
 test("Gäste zahlen, Kasse läuft voll, Einsammeln leert sie", function()
 	local data = Tycoon.newData()
-	data.owned.slot1 = true
+	data.owned.arcade1 = true
 	data.cash = 0
 	data.quest = 11 -- Aufträge sollen hier nichts auszahlen
-	local casino, _, log = newCasino(data)
+	local arcade, _, log = newArcade(data)
 	local firstPay
 	for i = 0, 4000 do
-		casino:step(i * 0.25, nil)
-		if not firstPay and casino.stations.slot1.till > 0 then firstPay = i * 0.25 end
+		arcade:step(i * 0.25, nil)
+		if not firstPay and arcade.stations.arcade1.till > 0 then firstPay = i * 0.25 end
 	end
 	assert(firstPay < 20, "erstes Geld erst nach " .. firstPay)
-	eq(casino.stations.slot1.till, 25 * Config.TillPlays)
-	eq(casino.data.cash, 0)
-	casino:step(1001, casino.stations.slot1.cf.Position)
-	eq(casino.data.cash, 25 * Config.TillPlays)
+	eq(arcade.stations.arcade1.till, 25 * Config.TillPlays)
+	eq(arcade.data.cash, 0)
+	arcade:step(1001, arcade.stations.arcade1.cf.Position)
+	eq(arcade.data.cash, 25 * Config.TillPlays)
 	eq(log.collected, 25 * Config.TillPlays)
 end)
 
-test("Volles Casino: Plätze, Gäste und Geld bleiben eine Stunde lang stimmig", function()
-	local casino = newCasino(everything())
-	casino.data.cash = 0
-	local estimate = Economy.incomePerSecond(casino.data.owned, {}, 0)
+test("Volle Arcade: Plätze, Gäste und Geld bleiben eine Stunde lang stimmig", function()
+	local arcade = newArcade(everything())
+	arcade.data.cash = 0
+	local estimate = Economy.incomePerSecond(arcade.data.owned, {}, 0)
 	local most = 0
 	for i = 0, 3600 * 4 do
-		casino:step(i * 0.25, nil)
-		most = math.max(most, #casino.guests)
+		arcade:step(i * 0.25, nil)
+		most = math.max(most, #arcade.guests)
 		if i % 400 == 0 then
 			local taken, seated, busy = 0, 0, 0
-			for _, s in casino.stations do
+			for _, s in arcade.stations do
 				busy += s.busy
 				for _, t in s.seats do if t then taken += 1 end end
 			end
-			for _, g in casino.guests do if g.station then seated += 1 end end
+			for _, g in arcade.guests do if g.station then seated += 1 end end
 			eq(taken, seated, "belegte Plätze")
 			assert(busy >= 0 and busy <= taken)
-			eq(#casino.guestFolder:GetChildren(), #casino.guests)
+			eq(#arcade.guestFolder:GetChildren(), #arcade.guests)
 		end
 	end
-	local real = (casino:snapshot().cash) / 3600
+	local real = (arcade:snapshot().cash) / 3600
 	print(`      Anzeige {math.floor(estimate)} $/s, tatsächlich {math.floor(real)} $/s, höchstens {most} Gäste`)
 	assert(math.abs(real / estimate - 1) < 0.25, "Anzeige weicht zu stark ab")
 end)
 
 test("Wege: Gäste laufen nur durch Tür und Gang", function()
-	local casino = newCasino(everything())
+	local arcade = newArcade(everything())
 	for i = 0, 2400 do
-		casino:step(i * 0.25, nil)
-		for _, guest in casino.guests do
+		arcade:step(i * 0.25, nil)
+		for _, guest in arcade.guests do
 			local move = GuestPath.decode(guest.node:GetAttribute("Weg"))
-			local p = casino.cf:PointToObjectSpace((GuestPath.sample(move, i * 0.25)))
+			local p = arcade.cf:PointToObjectSpace((GuestPath.sample(move, i * 0.25)))
 			if math.abs(p.Z) < 1.5 and math.abs(p.Y) < 8 then assert(math.abs(p.X) < 5, "läuft durch die Fassade") end
 			assert(p.Y >= 0 and p.Y <= 49, "Höhe " .. p.Y)
-			for _, s in casino.stations do
-				local d = s.cf:PointToObjectSpace(casino.cf * p)
-				local size = if s.info.name:find("automat") then Vector3.new(2, 0, 2) else Vector3.new(4.5, 0, 3.5)
+			for _, s in arcade.stations do
+				local d = s.cf:PointToObjectSpace(arcade.cf * p)
+				local size = if #s.seats == 1 then Vector3.new(2, 0, 2) else Vector3.new(4.5, 0, 3.5)
 				assert(math.abs(d.Y) > 8 or math.abs(d.X) > size.X or math.abs(d.Z) > size.Z, "läuft durch " .. s.id)
 			end
 		end
@@ -203,73 +221,73 @@ end)
 
 test("Kassierer sammelt allein ein", function()
 	local data = Tycoon.newData()
-	data.owned.slot1, data.owned.cashier, data.cash = true, true, 0
-	local casino = newCasino(data)
-	for i = 0, 400 do casino:step(i * 0.25, nil) end
-	assert(casino.data.cash > 0)
+	data.owned.arcade1, data.owned.cashier, data.cash = true, true, 0
+	local arcade = newArcade(data)
+	for i = 0, 400 do arcade:step(i * 0.25, nil) end
+	assert(arcade.data.cash > 0)
 end)
 
 test("Neueröffnung nur mit goldener Fassade und genug Geld", function()
-	local casino = newCasino(everything())
-	eq(casino:rebirth(), false)
-	casino.data.cash = Config.RebirthCost
-	for i = 0, 200 do casino:step(i * 0.25, nil) end
-	eq(casino:rebirth(), true)
-	eq(casino.data.cash, Config.StartCash); eq(casino.data.rebirths, 1)
-	eq(casino.data.owned.slot1, nil); eq(#casino.guests, 0)
-	assert(casino.data.owned.car3 and casino.data.owned.garage and casino.car, "Autos bleiben")
-	eq(casino:rebirth(), false)
-	eq(casino:buy("slot1"), true)
-	eq(Economy.fee("slot1", 1, casino:factor()), 38)
+	local arcade = newArcade(everything())
+	eq(arcade:rebirth(), false)
+	arcade.data.cash = Config.RebirthCost
+	for i = 0, 200 do arcade:step(i * 0.25, nil) end
+	eq(arcade:rebirth(), true)
+	eq(arcade.data.cash, Config.StartCash); eq(arcade.data.rebirths, 1)
+	eq(arcade.data.owned.arcade1, nil); eq(#arcade.guests, 0)
+	assert(arcade.data.owned.car3 and arcade.data.owned.garage and arcade.car, "Autos bleiben")
+	eq(arcade:rebirth(), false)
+	eq(arcade:buy("arcade1"), true)
+	eq(Economy.fee("arcade1", 1, arcade:factor()), 38)
 end)
 
 test("Auto: bestes steht auf dem Parkplatz, Gästefahrt bringt Geld", function()
 	local data = Tycoon.newData()
-	data.owned.slot1, data.owned.car = true, true
-	local casino, player = newCasino(data)
-	eq(casino.car.model:GetAttribute("Tempo"), Config.Cars.car.speed)
-	eq(casino.car.root.Anchored, true)
+	data.owned.arcade1, data.owned.car = true, true
+	local arcade, player = newArcade(data)
+	eq(arcade.car.model:GetAttribute("Tempo"), Config.Cars.car.speed)
+	eq(arcade.car.root.Anchored, true)
 	data.owned.car2, data.owned.garage = true, true
-	casino:parkCar()
-	eq(casino.car.model:GetAttribute("Tempo"), Config.Cars.car2.speed)
-	local place = casino.cf:PointToObjectSpace(casino.car.root.CFrame.Position)
+	arcade:parkCar()
+	eq(arcade.car.model:GetAttribute("Tempo"), Config.Cars.car2.speed)
+	local place = arcade.cf:PointToObjectSpace(arcade.car.root.CFrame.Position)
 	eq(math.round(place.X), Config.GarageX); eq(math.round(place.Z), Config.CarHome)
-	assert(casino.cf:VectorToObjectSpace(casino.car.root.CFrame.LookVector).Z > 0.9, "Auto schaut zur Straße")
+	assert(arcade.cf:VectorToObjectSpace(arcade.car.root.CFrame.LookVector).Z > 0.9, "Auto schaut zur Straße")
 
 	player.Character = Instance.new("Model")
 	local driver = Instance.new("Humanoid")
 	driver.Parent = player.Character
-	local car = { model = casino.car.model, seat = { Occupant = nil }, root = { Position = Vector3.zero } }
-	casino.car = car
-	casino:step(100, nil)
-	eq(casino.marker, nil, "ohne Fahrer kein Auftrag")
+	local car = { model = arcade.car.model, seat = { Occupant = nil }, root = { Position = Vector3.zero } }
+	arcade.car = car
+	arcade:step(100, nil)
+	eq(arcade.marker, nil, "ohne Fahrer kein Auftrag")
 	car.seat.Occupant = driver
-	casino:step(101, nil)
-	assert(casino.marker)
+	arcade:step(101, nil)
+	assert(arcade.marker)
 	car.root.Position = Config.stopPosition(1)
-	casino:step(102, nil)
-	eq(casino.data.rides, 0)
-	local before = casino.data.cash
-	car.root.Position = casino.cf * Vector3.new(Config.GarageX, 0, 24)
-	casino:step(103, nil)
-	eq(casino.data.rides, 1); eq(casino.data.cash, before + Config.RideBase * 2, "Lohn mit Garage")
-	casino:step(104, nil)
-	eq(casino.marker, nil, "erst nach der Pause die nächste Fahrt")
-	casino:step(104 + Config.RideCooldown, nil)
-	assert(casino.marker)
+	arcade:step(102, nil)
+	eq(arcade.data.rides, 0)
+	local before = arcade.data.cash
+	car.root.Position = arcade.cf * Vector3.new(Config.GarageX, 0, 24)
+	arcade:step(103, nil)
+	eq(arcade.data.rides, 1); eq(arcade.data.cash, before + Config.RideBase * 2, "Lohn mit Garage")
+	arcade:step(104, nil)
+	eq(arcade.marker, nil, "erst nach der Pause die nächste Fahrt")
+	arcade:step(104 + Config.RideCooldown, nil)
+	assert(arcade.marker)
 end)
 
 test("Aufträge: Lohn einmal, danach endlos", function()
-	local casino = newCasino()
-	casino:buy("slot1")
-	casino:stepQuest()
-	eq(casino.data.quest, 2); eq(casino.data.cash, 60)
-	casino:stepQuest()
-	eq(casino.data.quest, 2)
+	local arcade = newArcade()
+	arcade:buy("arcade1")
+	arcade:stepQuest()
+	eq(arcade.data.quest, 2); eq(arcade.data.cash, 60)
+	arcade:stepQuest()
+	eq(arcade.data.quest, 2)
 	local late = everything()
 	late.quest, late.guests = #Config.Quests, 5000
 	late.rebirths = 1
-	local rich = newCasino(late)
+	local rich = newArcade(late)
 	rich:stepQuest()
 	local quest, value = rich:questProgress()
 	eq(quest.kind, "guests"); eq(value, 0, "zählt ab jetzt")
@@ -280,18 +298,18 @@ end)
 
 test("Tagesbonus: einmal pro Tag, Serie wächst und reißt", function()
 	local data = Tycoon.newData()
-	local casino = newCasino(data)
+	local arcade = newArcade(data)
 	local day = 20000
-	casino.hooks.now = function() return day * 86400 + 5 end
-	eq(casino:dailyDay(), 0, "nicht gleich beim ersten Start")
+	arcade.hooks.now = function() return day * 86400 + 5 end
+	eq(arcade:dailyDay(), 0, "nicht gleich beim ersten Start")
 	data.quest = 4
 	for i = 1, 8 do
-		eq(casino:dailyDay(), (i - 1) % 7 + 1)
-		eq(casino:claimDaily(), true); eq(casino:claimDaily(), false)
+		eq(arcade:dailyDay(), (i - 1) % 7 + 1)
+		eq(arcade:claimDaily(), true); eq(arcade:claimDaily(), false)
 		day += 1
 	end
 	day += 1
-	eq(casino:dailyDay(), 1, "Tag verpasst")
+	eq(arcade:dailyDay(), 1, "Tag verpasst")
 end)
 
 test("Goldene Minute", function()
@@ -301,12 +319,12 @@ end)
 test("Lift: nur auf gebaute Etagen", function()
 	local data = everything()
 	data.owned.floor4 = nil
-	local casino, player = newCasino(data)
+	local arcade, player = newArcade(data)
 	local target
-	player.Character = { PivotTo = function(_, cf) target = casino.cf:PointToObjectSpace(cf.Position) end }
-	casino:lift(player, 4)
+	player.Character = { PivotTo = function(_, cf) target = arcade.cf:PointToObjectSpace(cf.Position) end }
+	arcade:lift(player, 4)
 	eq(target, nil)
-	casino:lift(player, 3)
+	arcade:lift(player, 3)
 	assert(target.Y > 32 and target.Y < 38 and target.Z > -44)
 end)
 
@@ -315,7 +333,7 @@ test("Welt mit 10 Grundstücken lässt sich bauen", function()
 	assert(Config.PlotSpacing > 70, "Grundstücke berühren sich")
 	assert(World.build({ -84, 0, 84 }))
 	local _, spawn = World.plot(CFrame.new(), 1)
-	assert(spawn.CFrame.LookVector.Z < 0, "Blick zum Casino")
+	assert(spawn.CFrame.LookVector.Z < 0, "Blick zur Arcade")
 end)
 
 ----------------------------------------------------------------------
@@ -338,12 +356,12 @@ test("Speichern und Laden", function()
 	local first = DataService.load(1, here)
 	eq(first.status, "ok"); eq(first.data.cash, Config.StartCash)
 	local data = Tycoon.newData()
-	data.cash, data.owned.slot1, data.levels.slot1, data.rebirths = 777, true, 3, 2
+	data.cash, data.owned.arcade1, data.levels.arcade1, data.rebirths = 777, true, 3, 2
 	eq(DataService.load(1, here).status, "locked", "zweite Sitzung")
 	DataService.save(1, first.token, data, true)
 	DataService.save(1, first.token, Tycoon.newData(), false) -- verspätetes Autospeichern
 	local second = DataService.load(1, here)
-	eq(second.status, "ok"); eq(second.data.cash, 777); eq(second.data.levels.slot1, 3); eq(second.data.rebirths, 2)
+	eq(second.status, "ok"); eq(second.data.cash, 777); eq(second.data.levels.arcade1, 3); eq(second.data.rebirths, 2)
 end)
 
 test("Abgestürzter Server blockiert nicht ewig, alter Server überschreibt nichts", function()
@@ -363,8 +381,10 @@ test("Ausfall: spielen ohne speichern", function()
 end)
 
 test("Kaputte Spielstände werden bereinigt", function()
-	local d = DataService.clean({ cash = 0 / 0, owned = { slot1 = true, hack = true }, levels = { slot1 = 999 }, rebirths = -4 })
-	eq(d.cash, Config.StartCash); eq(d.owned.hack, nil); eq(d.levels.slot1, Config.MaxLevel); eq(d.rebirths, 0)
+	local old = DataService.clean({ cash = 5, owned = { slot1 = true, slot8 = true, wheel = true }, levels = { slot8 = 4 } })
+	assert(old.owned.arcade1 and old.owned.arcade8 and old.owned.space, "alter Spielstand"); eq(old.levels.arcade8, 4)
+	local d = DataService.clean({ cash = 0 / 0, owned = { arcade1 = true, hack = true }, levels = { arcade1 = 999 }, rebirths = -4 })
+	eq(d.cash, Config.StartCash); eq(d.owned.hack, nil); eq(d.levels.arcade1, Config.MaxLevel); eq(d.rebirths, 0)
 	eq(DataService.clean({ cash = 0 }).cash, Config.StartCash, "nie festhängen")
 end)
 

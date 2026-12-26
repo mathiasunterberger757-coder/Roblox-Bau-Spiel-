@@ -47,9 +47,9 @@ local function streetEnd(parent: Instance, side: number)
 		Kit.cylinder(parent, stop * CFrame.new(x, 4.6, -1.6), 9.2, 0.35, Theme.gold, Kit.Metal)
 	end
 	Kit.box(parent, stop * CFrame.new(0, 1.5, -0.8), Vector3.new(8, 0.3, 1.5), Theme.wood, Kit.Wood)
-	Kit.goldText(Kit.surface(Kit.box(parent, stop * CFrame.new(0, 11, 0), Vector3.new(9, 2.2, 0.4), Theme.night), Enum.NormalId.Back, 25), "CASINO-SHUTTLE")
+	Kit.neonText(Kit.surface(Kit.box(parent, stop * CFrame.new(0, 11, 0), Vector3.new(9, 2.2, 0.4), Theme.night), Enum.NormalId.Back, 25), "ARCADE-SHUTTLE")
 	for i, x in { -3.6, 0.4, 3.4 } do
-		local tops = { Theme.red, Theme.white, Theme.feltBlue }
+		local tops = { Theme.red, Theme.white, Color3.fromRGB(38, 110, 220) }
 		Figure.static(Kit.model("Wartender", parent), stop * CFrame.new(x, 0, 1.2) * CFrame.Angles(0, math.pi + (i - 2) * 0.3, 0), { skin = Color3.fromRGB(232 - i * 26, 186 - i * 24, 150 - i * 22), top = tops[i], bottom = Theme.black, hair = Color3.fromRGB(60, 36, 24), hairStyle = i, suit = i == 2 })
 	end
 
@@ -59,15 +59,17 @@ local function streetEnd(parent: Instance, side: number)
 	Kit.cylinder(parent, circle * CFrame.new(0, 0.6, 0), 0.6, 24, Theme.leaf, { Material = Enum.Material.Grass })
 	Kit.cylinder(parent, circle * CFrame.new(0, 2.4, 0), 4, 7, Theme.marbleDark, Kit.Marble)
 	Kit.cylinder(parent, circle * CFrame.new(0, 4.5, 0), 0.4, 7.6, Theme.gold, Kit.Metal)
-	-- goldener Chipstapel als Wahrzeichen
-	for i = 0, 5 do
-		local chip = circle * CFrame.new(math.sin(i * 1.9) * 0.5, 5.5 + i * 1.5, math.cos(i * 1.9) * 0.5)
-		Kit.cylinder(parent, chip, 1.4, 6, if i % 2 == 0 then Theme.red else Theme.gold, Kit.Metal)
-		for k = 0, 7 do
-			Kit.box(parent, chip * CFrame.Angles(0, k * math.pi / 4, 0) * CFrame.new(0, 0, 2.9), Vector3.new(0.9, 1.42, 0.3), Theme.white)
-		end
+	-- riesiger Joystick als Wahrzeichen
+	Kit.rounded(parent, circle * CFrame.new(0, 5.6, 0), Vector3.new(10, 2, 10), 1.6, Theme.plum, Kit.Metal)
+	Kit.rounded(parent, circle * CFrame.new(0, 4.9, 0), Vector3.new(10.3, 0.4, 10.3), 1.7, Theme.cyan, Kit.Neon)
+	Kit.cylinder(parent, circle * CFrame.new(0, 6.8, 0), 0.8, 4.6, Theme.black, Kit.Metal)
+	local stick = circle * CFrame.new(0, 6.8, 0) * CFrame.Angles(0.16, 0, -0.14)
+	Kit.cylinder(parent, stick * CFrame.new(0, 3.2, 0), 6.4, 1.2, Theme.silver, Kit.Metal)
+	Kit.ball(parent, stick * CFrame.new(0, 7.6, 0), 4.6, Theme.red, { Reflectance = 0.15 })
+	for i, color in { Theme.pink, Theme.goldLight, Theme.green, Theme.cyan } do
+		Kit.cylinder(parent, circle * CFrame.Angles(0, i * math.pi / 2 + math.pi / 4, 0) * CFrame.new(0, 6.8, 4.4), 0.7, 1.8, color, Kit.Neon)
 	end
-	Kit.light(Kit.ball(parent, circle * CFrame.new(0, 15.6, 0), 1.6, Theme.warm, Kit.Neon), Theme.lamp, 50, 1.2)
+	Kit.light(Kit.ball(parent, circle * CFrame.new(0, 19, 0), 1, Theme.warm, Kit.Neon), Theme.lamp, 50, 1.2)
 	for i = 0, 3 do
 		Kit.palm(parent, circle * CFrame.Angles(0, i * math.pi / 2 + 0.7, 0) * CFrame.new(0, 0, 9), 13 + i)
 	end
