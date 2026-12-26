@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Cars = require(script.Parent:WaitForChild("Cars"))
 local Guests = require(script.Parent:WaitForChild("Guests"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local Machines = require(script.Parent:WaitForChild("Machines"))
@@ -11,7 +12,11 @@ local Machines = require(script.Parent:WaitForChild("Machines"))
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 
-Hud.start(remotes:WaitForChild("Neueroeffnung") :: RemoteEvent);
+Hud.start(
+	remotes:WaitForChild("Neueroeffnung") :: RemoteEvent,
+	remotes:WaitForChild("Tagesbonus") :: RemoteEvent,
+	remotes:WaitForChild("AutoHolen") :: RemoteEvent
+);
 (remotes:WaitForChild("Meldung") :: RemoteEvent).OnClientEvent:Connect(Hud.toast);
 (remotes:WaitForChild("Eingesammelt") :: RemoteEvent).OnClientEvent:Connect(Hud.collected)
 Guests.start()
@@ -41,7 +46,7 @@ local function attachment(part: BasePart, height: number): Attachment
 end
 
 local AFFORD = Color3.fromRGB(70, 220, 120)
-local TOO_EXPENSIVE = Color3.fromRGB(150, 60, 80)
+local TOO_EXPENSIVE = Color3.fromRGB(190, 50, 80)
 
 local function ownFolder(): Instance?
 	return Workspace:FindFirstChild("Casino_" .. player.UserId)
@@ -69,15 +74,20 @@ end
 
 -- Knöpfe und Kaufplatten fremder Casinos ausblenden (der Server prüft trotzdem selbst)
 local function hideForeign(casino: Instance)
-	if not casino.Name:match("^Casino_") or casino.Name == "Casino_" .. player.UserId then
+	if not casino.Name:match("^Casino_") then
 		return
 	end
+	local own = casino.Name == "Casino_" .. player.UserId
 	local function hide(instance: Instance)
-		if instance:IsA("ProximityPrompt") then
+		if own then
+			if instance.Name == "Mitfahren" then -- im eigenen Auto sitzt man am Steuer
+				(instance :: ProximityPrompt).MaxActivationDistance = 0
+			end
+		elseif instance:IsA("ProximityPrompt") and instance.Name ~= "Mitfahren" then
 			instance.MaxActivationDistance = 0
-		elseif instance:IsA("BasePart") and instance:FindFirstAncestor("Kaufplatten") then
+		elseif instance:IsA("BasePart") and (instance:FindFirstAncestor("Kaufplatten") or instance:FindFirstAncestor("Fahrziel")) then
 			instance.Transparency = 1
-		elseif instance:IsA("BillboardGui") and (instance.Name == "Preis" or instance.Name == "Kasse") then
+		elseif instance:IsA("BillboardGui") and (instance.Name == "Preis" or instance.Name == "Kasse" or instance.Name == "Fahrschild") then
 			instance.Enabled = false
 		end
 	end
@@ -103,7 +113,14 @@ RunService.RenderStepped:Connect(function(dt)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local plate = goal and goal:FindFirstChild("Platte") :: BasePart?
-		if root and plate and cash >= (goal :: Instance):GetAttribute("Kosten") :: number then
+		local affordable = goal ~= nil and cash >= goal:GetAttribute("Kosten") :: number
+		if Cars.driving() then -- im Auto zeigt die Spur zum Fahrziel
+			local casino = ownFolder()
+			local marker = casino and casino:FindFirstChild("Fahrziel")
+			plate = marker and marker:FindFirstChild("Ziel") :: BasePart?
+			affordable = plate ~= nil
+		end
+		if root and plate and affordable then
 			beam.Attachment0 = attachment(root, 0)
 			beam.Attachment1 = attachment(plate, 1)
 			beam.Enabled = true
@@ -111,7 +128,8 @@ RunService.RenderStepped:Connect(function(dt)
 			beam.Enabled = false
 		end
 	end
+	Cars.update(dt)
 	Hud.update(dt, goal)
 	Guests.update(dt, (Workspace.CurrentCamera :: Camera).CFrame.Position)
-	Machines.update(dt)
+	Machines.update(dt, (Workspace.CurrentCamera :: Camera).CFrame.Position)
 end)

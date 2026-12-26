@@ -2,13 +2,20 @@
 -- Zeichnet die Gäste. Der Server kennt nur Wege, hier wird daraus eine laufende Figur.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
-local GuestPath = require(ReplicatedStorage:WaitForChild("Shared").GuestPath)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Figure = require(Shared.Figure)
+local GuestPath = require(Shared.GuestPath)
+local Theme = require(Shared.Theme)
+
+local NEAR, FAR = 110, 230 -- darüber seltener bewegen bzw. ausblenden
 
 local Guests = {}
 
 type View = {
 	model: Model,
-	parts: { BasePart },
+	rig: Figure.Rig,
+	seat: number, -- 0 steht, 1 sitzt
+	skipped: number,
 	move: GuestPath.Move,
 	phase: number,
 	facing: Vector3,
@@ -18,45 +25,25 @@ type View = {
 local views: { [Instance]: View } = {}
 
 local SKIN = { Color3.fromRGB(240, 200, 168), Color3.fromRGB(206, 152, 112), Color3.fromRGB(140, 92, 64), Color3.fromRGB(94, 62, 46) }
-local SHIRT = {
-	Color3.fromRGB(230, 80, 90), Color3.fromRGB(70, 140, 220), Color3.fromRGB(90, 190, 120),
-	Color3.fromRGB(245, 180, 70), Color3.fromRGB(160, 100, 210), Color3.fromRGB(240, 240, 240),
+local TOPS = {
+	Color3.fromRGB(176, 40, 62), Color3.fromRGB(38, 84, 160), Color3.fromRGB(40, 128, 96),
+	Color3.fromRGB(222, 170, 70), Color3.fromRGB(122, 66, 170), Color3.fromRGB(236, 232, 226), Color3.fromRGB(40, 40, 54),
 }
-local HAIR = { Color3.fromRGB(50, 36, 30), Color3.fromRGB(150, 96, 50), Color3.fromRGB(226, 190, 110), Color3.fromRGB(30, 30, 36) }
-local GOLD = Color3.fromRGB(250, 200, 80)
-local DARK = Color3.fromRGB(44, 44, 60)
+local BOTTOMS = { Color3.fromRGB(36, 36, 48), Color3.fromRGB(52, 62, 92), Color3.fromRGB(92, 74, 60) }
+local HAIR = { Color3.fromRGB(44, 30, 26), Color3.fromRGB(136, 84, 44), Color3.fromRGB(222, 184, 104), Color3.fromRGB(26, 24, 30), Color3.fromRGB(150, 56, 34) }
 
--- Größe, Versatz zur Körpermitte, Schwungrichtung, Drehpunkt-Höhe
-local BODY = {
-	{ size = Vector3.new(1.8, 2, 1), offset = Vector3.new(0, 3, 0), swing = 0, pivot = 0 },
-	{ size = Vector3.new(1.3, 1.3, 1.3), offset = Vector3.new(0, 4.65, 0), swing = 0, pivot = 0 },
-	{ size = Vector3.new(1.45, 0.5, 1.45), offset = Vector3.new(0, 5.4, 0.05), swing = 0, pivot = 0 },
-	{ size = Vector3.new(0.8, 2, 0.9), offset = Vector3.new(-0.45, 1, 0), swing = 1, pivot = 1 },
-	{ size = Vector3.new(0.8, 2, 0.9), offset = Vector3.new(0.45, 1, 0), swing = -1, pivot = 1 },
-	{ size = Vector3.new(0.7, 1.9, 0.8), offset = Vector3.new(-1.3, 3, 0), swing = -1, pivot = 0.9 },
-	{ size = Vector3.new(0.7, 1.9, 0.8), offset = Vector3.new(1.3, 3, 0), swing = 1, pivot = 0.9 },
-}
-
-local function build(look: number, vip: boolean): (Model, { BasePart })
+local function build(look: number, vip: boolean): (Model, Figure.Rig)
 	local model = Instance.new("Model")
 	model.Name = "Gastfigur"
-	local skin = SKIN[look * 7 % #SKIN + 1]
-	local shirt = if vip then DARK else SHIRT[look * 5 % #SHIRT + 1]
-	local colors = { shirt, skin, if vip then GOLD else HAIR[look * 3 % #HAIR + 1], DARK, DARK, shirt, shirt }
-	local parts = {}
-	for i, info in BODY do
-		local part = Instance.new("Part")
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanTouch = false
-		part.CanQuery = false
-		part.Material = if vip and i == 3 then Enum.Material.Neon else Enum.Material.SmoothPlastic
-		part.Size = info.size
-		part.Color = colors[i]
-		part.Parent = model
-		parts[i] = part
-	end
-	return model, parts
+	return model, Figure.build(model, {
+		skin = SKIN[look * 7 % #SKIN + 1],
+		top = if vip then Theme.night else TOPS[look * 5 % #TOPS + 1],
+		bottom = if vip then Theme.night else BOTTOMS[look % #BOTTOMS + 1],
+		hair = HAIR[look * 3 % #HAIR + 1],
+		hairStyle = if vip then 4 else look % 3 + 1,
+		suit = vip or look % 4 == 0,
+		glow = vip,
+	})
 end
 
 local function add(node: Instance)
@@ -64,11 +51,13 @@ local function add(node: Instance)
 	if views[node] or type(way) ~= "string" then
 		return
 	end
-	local model, parts = build(node:GetAttribute("Aussehen") :: number? or 1, node:GetAttribute("Vip") == true)
+	local model, rig = build(node:GetAttribute("Aussehen") :: number? or 1, node:GetAttribute("Vip") == true)
 	local view: View
 	view = {
 		model = model,
-		parts = parts,
+		rig = rig,
+		seat = 0,
+		skipped = 0,
 		move = GuestPath.decode(way),
 		phase = 0,
 		facing = Vector3.new(0, 0, -1),
@@ -123,27 +112,45 @@ function Guests.update(dt: number, cameraPosition: Vector3)
 	local frames: { CFrame } = {}
 	for _, view in views do
 		local position, target, walking = GuestPath.sample(view.move, now)
-		if (position - cameraPosition).Magnitude < 260 then
-			local direction = (target - position) * Vector3.new(1, 0, 1)
-			if direction.Magnitude > 0.1 then
-				view.facing = view.facing:Lerp(direction.Unit, math.min(1, dt * 10))
-				if view.facing.Magnitude < 0.05 then
-					view.facing = direction.Unit
-				end
-			end
-			view.phase += dt * 9
-			local swing = if walking then math.sin(view.phase) * 0.6 else 0
-			local bob = if walking then math.abs(math.cos(view.phase)) * 0.15 else math.sin(view.phase * 0.3) * 0.04
-			local root = CFrame.lookAt(position, position + view.facing) + Vector3.new(0, bob, 0)
-			for i, info in BODY do
-				local angle = swing * info.swing
-				if not walking and i == 7 then
-					angle = 0.9 + math.sin(view.phase * 0.6) * 0.25 -- Arm am Gerät
-				end
-				table.insert(parts, view.parts[i])
-				table.insert(frames, root * CFrame.new(info.offset + Vector3.new(0, info.pivot, 0)) * CFrame.Angles(angle, 0, 0) * CFrame.new(0, -info.pivot, 0))
+		local distance = (position - cameraPosition).Magnitude
+		local visible = distance < FAR
+		if visible ~= (view.model.Parent ~= nil) then
+			view.model.Parent = if visible then Workspace else nil
+		end
+		view.skipped += dt
+		if not visible or (distance > NEAR and view.skipped < 0.1) then
+			continue
+		end
+		local step = view.skipped
+		view.skipped = 0
+
+		local direction = (target - position) * Vector3.new(1, 0, 1)
+		if direction.Magnitude > 0.1 then
+			view.facing = view.facing:Lerp(direction.Unit, math.min(1, step * 10))
+			if view.facing.Magnitude < 0.05 then
+				view.facing = direction.Unit
 			end
 		end
+		local floating = walking and direction.Magnitude <= 0.1 -- schwebt im Lift
+		view.phase += step * 10
+		view.seat += ((if view.move.sit and not walking then 1 else 0) - view.seat) * math.min(1, step * 8)
+		local seat = view.seat
+		local angles: { number }
+		local lift = 0
+		if walking and not floating then
+			local swing = math.sin(view.phase) * 0.65
+			angles = { swing, -swing, -swing * 0.8, swing * 0.8 }
+			lift = math.abs(math.cos(view.phase)) * 0.14
+		elseif floating then
+			angles = { 0.12, -0.12, 0.35, 0.35 }
+		else
+			local busy = math.sin(view.phase * 0.35)
+			angles = { seat * 1.45, seat * 1.45, 0.75 + busy * 0.12, 1.05 + busy * 0.35 }
+			lift = seat * 0.75 + math.sin(view.phase * 0.2) * 0.03
+		end
+		local root = CFrame.lookAt(position, position + view.facing) + Vector3.new(0, lift, 0)
+		Figure.pose(view.rig, root, angles, frames)
+		table.move(view.rig.parts, 1, #view.rig.parts, #parts + 1, parts)
 	end
 	Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end

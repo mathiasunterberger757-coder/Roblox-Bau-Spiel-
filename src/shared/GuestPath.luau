@@ -3,7 +3,7 @@
 -- berechnen daraus flüssig die Position. So läuft kein Gast ruckelig übers Netz.
 local GuestPath = {}
 
-export type Move = { start: number, speed: number, face: Vector3, points: { Vector3 }, length: number }
+export type Move = { start: number, speed: number, face: Vector3, points: { Vector3 }, sit: boolean }
 
 local function measure(points: { Vector3 }): number
 	local length = 0
@@ -17,8 +17,8 @@ function GuestPath.duration(points: { Vector3 }, speed: number): number
 	return measure(points) / speed
 end
 
-function GuestPath.encode(start: number, speed: number, face: Vector3, points: { Vector3 }): string
-	local out = { string.format("%.3f|%.2f|%.2f,%.2f,%.2f", start, speed, face.X, face.Y, face.Z) }
+function GuestPath.encode(start: number, speed: number, face: Vector3, sit: boolean, points: { Vector3 }): string
+	local out = { string.format("%.3f|%.2f|%.2f,%.2f,%.2f|%s", start, speed, face.X, face.Y, face.Z, if sit then "1" else "0") }
 	for _, p in points do
 		table.insert(out, string.format("%.2f,%.2f,%.2f", p.X, p.Y, p.Z))
 	end
@@ -33,7 +33,7 @@ end
 function GuestPath.decode(text: string): Move
 	local parts = text:split("|")
 	local points = {}
-	for i = 4, #parts do
+	for i = 5, #parts do
 		table.insert(points, vector(parts[i]))
 	end
 	return {
@@ -41,7 +41,7 @@ function GuestPath.decode(text: string): Move
 		speed = tonumber(parts[2]) or 1,
 		face = vector(parts[3]),
 		points = points,
-		length = measure(points),
+		sit = parts[4] == "1",
 	}
 end
 

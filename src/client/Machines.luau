@@ -1,51 +1,70 @@
 --!strict
--- Bewegung an Geräten, an denen gerade Gäste stehen. Reine Dekoration ohne Ergebnis:
--- Es gibt keine Gewinne, kein Zufall und nichts, was Spieler bedienen können.
+-- Bewegung an Geräten, an denen gerade Gäste sitzen, und Lauflichter.
+-- Reine Dekoration ohne Ergebnis: keine Gewinne und nichts, was Spieler bedienen können.
 local Workspace = game:GetService("Workspace")
 
 local Machines = {}
 
-type Machine = { model: Model, reels: { BasePart }, wheel: { [BasePart]: CFrame }, center: BasePart?, flat: boolean, angle: number }
+type Machine = {
+	symbols: { TextLabel },
+	bulbs: { BasePart },
+	wheel: { [BasePart]: CFrame },
+	center: CFrame?,
+	axis: Vector3,
+	position: Vector3,
+	angle: number,
+	near: boolean,
+}
 
 local machines: { [Instance]: Machine } = {}
-local COLORS = {
-	Color3.fromRGB(240, 190, 70), Color3.fromRGB(255, 70, 170), Color3.fromRGB(70, 220, 255),
-	Color3.fromRGB(70, 220, 120), Color3.fromRGB(255, 120, 70),
-}
+local SYMBOLS = { "🍒", "🔔", "🍋", "💎", "⭐", "🍇", "🍀" }
+local BRIGHT, DIM = Color3.fromRGB(255, 226, 160), Color3.fromRGB(120, 74, 36)
+local RANGE = 190
+local tick = 0
 local clock = 0
-local lastFlash = 0
 
 local function add(instance: Instance)
-	if not instance:IsA("Model") or instance.Name ~= "Geraet" or machines[instance] then
+	if not instance:IsA("Model") or machines[instance] then
 		return
 	end
-	local machine: Machine = { model = instance, reels = {}, wheel = {}, center = nil, flat = instance:GetAttribute("Art") == "roulette", angle = 0 }
-	for _, part in instance:GetChildren() do
-		if part:IsA("BasePart") then
-			if part.Name == "Walze" then
-				table.insert(machine.reels, part)
-			elseif part.Name == "RadMitte" then
-				machine.center = part
+	local machine: Machine = { symbols = {}, bulbs = {}, wheel = {}, center = nil, axis = Vector3.yAxis, position = Vector3.zero, angle = 0, near = false }
+	local spinning: { BasePart } = {}
+	local first: BasePart? = nil
+	for _, item in instance:GetDescendants() do
+		if item:IsA("TextLabel") and item.Name == "Symbol" then
+			table.insert(machine.symbols, item)
+		elseif item:IsA("BasePart") then
+			first = first or item
+			if item.Name == "Birne" then
+				table.insert(machine.bulbs, item)
+			elseif item.Name == "Rad" then
+				table.insert(spinning, item)
+			elseif item.Name == "RadMitte" then
+				machine.center = CFrame.new(item.CFrame.Position)
 			end
 		end
 	end
+	if not first or (#machine.symbols == 0 and #machine.bulbs == 0 and #spinning == 0) then
+		return
+	end
+	machine.position = first.CFrame.Position
 	local center = machine.center
 	if center then
-		for _, part in instance:GetChildren() do
-			if part:IsA("BasePart") and part.Name == "Rad" then
-				machine.wheel[part] = CFrame.new(center.CFrame.Position):ToObjectSpace(part.CFrame)
-			end
+		for _, part in spinning do
+			machine.wheel[part] = center:ToObjectSpace(part.CFrame)
+		end
+		local anchor = instance:FindFirstChild("Anker")
+		if instance:GetAttribute("Art") == "wheel" and anchor and anchor:IsA("BasePart") then
+			machine.axis = anchor.CFrame.LookVector
 		end
 	end
-	if #machine.reels > 0 or center then
-		machines[instance] = machine
-	end
+	machines[instance] = machine
 end
 
 function Machines.start()
 	local function watch(casino: Instance)
 		if casino:IsA("Folder") and casino.Name:match("^Casino_") then
-			-- eine Runde warten, bis alle Teile des Modells angekommen sind
+			-- kurz warten, bis alle Teile des Modells angekommen sind
 			casino.ChildAdded:Connect(function(child)
 				task.wait(0.5)
 				if child.Parent then
@@ -64,31 +83,41 @@ function Machines.start()
 	end
 end
 
-function Machines.update(dt: number)
+function Machines.update(dt: number, cameraPosition: Vector3)
 	clock += dt
-	local flash = clock - lastFlash > 0.12
+	local flash = clock > 0.14
 	if flash then
-		lastFlash = clock
+		clock = 0
+		tick += 1
 	end
 	for instance, machine in machines do
 		if not instance.Parent then
 			machines[instance] = nil
 			continue
 		end
-		if (instance:GetAttribute("Belegt") :: number? or 0) <= 0 then
+		if flash then
+			machine.near = (machine.position - cameraPosition).Magnitude < RANGE
+		end
+		if not machine.near then
 			continue
 		end
+		local busy = (instance:GetAttribute("Belegt") :: number? or 0) > 0
 		if flash then
-			for i, reel in machine.reels do
-				reel.Color = COLORS[(math.floor(clock / 0.12) + i * 2) % #COLORS + 1]
+			if tick % 2 == 0 then
+				for i, bulb in machine.bulbs do
+					bulb.Color = if (i + tick / 2) % 3 == 0 then DIM else BRIGHT
+				end
+			end
+			if busy then
+				for i, label in machine.symbols do
+					label.Text = SYMBOLS[(tick * (i + 1) + i * 3) % #SYMBOLS + 1]
+				end
 			end
 		end
 		local center = machine.center
-		if center then
-			machine.angle += dt * 2.5
-			-- Roulette dreht um die Hochachse, das Glücksrad um seine Blickrichtung
-			local axis = if machine.flat then Vector3.yAxis else (instance:FindFirstChild("Anker") :: BasePart).CFrame.LookVector
-			local spin = CFrame.new(center.CFrame.Position) * CFrame.fromAxisAngle(axis, machine.angle)
+		if busy and center then
+			machine.angle += dt * 2.2
+			local spin = center * CFrame.fromAxisAngle(machine.axis, machine.angle)
 			for part, offset in machine.wheel do
 				part.CFrame = spin * offset
 			end

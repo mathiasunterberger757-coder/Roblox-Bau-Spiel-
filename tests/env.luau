@@ -29,6 +29,10 @@ function env.signal(instance, name)
 	return signals[instance][name]
 end
 
+roblox.implementMethod("Instance", "GetPropertyChangedSignal", function(instance, name)
+	return env.signal(instance, name)
+end)
+
 for class, names in {
 	BasePart = { "Touched" },
 	ProximityPrompt = { "Triggered" },

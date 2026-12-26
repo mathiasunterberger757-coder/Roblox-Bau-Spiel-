@@ -3,26 +3,89 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" }
+      "Shared": {
+        "$path": "src/shared"
+      }
     },
     "ServerScriptService": {
-      "Server": { "$path": "src/server" }
+      "Server": {
+        "$path": "src/server"
+      }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "Client": { "$path": "src/client" }
+        "Client": {
+          "$path": "src/client"
+        }
       }
     },
     "Workspace": {
-      "$properties": { "StreamingEnabled": false }
+      "$properties": {
+        "StreamingEnabled": false
+      }
     },
     "Lighting": {
       "$properties": {
-        "ClockTime": 18.2,
-        "Brightness": 2,
-        "Ambient": [0.42, 0.38, 0.5],
-        "OutdoorAmbient": [0.5, 0.45, 0.58],
-        "GlobalShadows": true
+        "ClockTime": 17.8,
+        "GeographicLatitude": 20,
+        "Brightness": 1.8,
+        "ExposureCompensation": 0.2,
+        "Ambient": [
+          0.5,
+          0.46,
+          0.54
+        ],
+        "OutdoorAmbient": [
+          0.52,
+          0.48,
+          0.6
+        ],
+        "EnvironmentDiffuseScale": 0.8,
+        "EnvironmentSpecularScale": 1,
+        "GlobalShadows": true,
+        "ShadowSoftness": 0.3,
+        "Technology": "Future",
+        "LightingStyle": "Realistic",
+        "PrioritizeLightingQuality": true
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.28,
+          "Offset": 0.1,
+          "Color": [
+            0.78,
+            0.66,
+            0.86
+          ],
+          "Decay": [
+            0.5,
+            0.3,
+            0.5
+          ],
+          "Glare": 0.2,
+          "Haze": 1.4
+        }
+      },
+      "Bloom": {
+        "$className": "BloomEffect",
+        "$properties": {
+          "Intensity": 0.35,
+          "Size": 24,
+          "Threshold": 2
+        }
+      },
+      "Farben": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": {
+          "Contrast": 0.02,
+          "Saturation": -0.05,
+          "TintColor": [
+            1,
+            0.99,
+            0.97
+          ]
+        }
       }
     }
   }

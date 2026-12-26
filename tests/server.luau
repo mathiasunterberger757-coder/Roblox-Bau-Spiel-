@@ -40,7 +40,7 @@ end
 local close
 local globals = {
 	game = { JobId = "", GetService = function(_, n) return assert(env.services[n], n) end, BindToClose = function(_, f) close = f end },
-	script = { Parent = { DataService = "DataService", Models = "Models", Tycoon = "Tycoon" } },
+	script = { Parent = { DataService = "DataService", World = "World", Tycoon = "Tycoon" } },
 	require = function(what) return if type(what) == "string" then env.server(what) else env.shared(what.path:match("([^/]+)%.luau$")) end,
 }
 for key, value in roblox do globals[key] = value end
@@ -55,8 +55,8 @@ local source = fs.readFile("src/server/Main.server.luau")
 	:gsub("stats%.Parent = player", "stats.Parent = player.real")
 	:gsub("remotes%.Parent = ReplicatedStorage", "REMOTES = remotes")
 -- vorab laden, weil Dateizugriffe in Lune die Koroutine anhalten
-for _, name in { "Config", "Economy", "Format", "GuestPath" } do env.shared(name) end
-for _, name in { "DataService", "Models", "Tycoon" } do env.server(name) end
+for _, name in { "Config", "Economy", "Format", "GuestPath", "Theme", "Figure" } do env.shared(name) end
+for _, name in { "Kit", "World", "Building", "Stations", "Decor", "Car", "Tycoon", "DataService" } do env.server(name) end
 local main = coroutine.create(luau.load(source, { debugName = "Main.server", environment = globals }))
 assert(coroutine.resume(main))
 local function advance(seconds)
@@ -83,7 +83,7 @@ env.signal(folder:FindFirstChild("Kaufplatte", true):FindFirstChild("Platte"), "
 assert(players[1]:GetAttribute("Geld") == 0 and sent > 0, "Kauf")
 advance(70)
 assert(saved["1"].data.owned.slot1 and saved["1"].data.cash > 0, "Autospeichern")
-assert(players[1]:FindFirstChild("leaderstats"):FindFirstChild("Geld").Value == "0 $")
+assert(players[1]:FindFirstChild("leaderstats"):FindFirstChild("Geld").Value == "60 $", "Lohn des ersten Auftrags")
 
 players[1].Parent = nil
 left:Fire(players[1])

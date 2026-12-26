@@ -17,6 +17,7 @@ local changed = {}
 for class, names in {
 	Instance = { "ChildAdded", "ChildRemoved", "DescendantAdded", "Destroying" },
 	GuiButton = { "Activated" },
+	GuiObject = { "MouseEnter", "MouseLeave" },
 	Sound = { "Ended" },
 } do
 	for _, name in names do
@@ -29,6 +30,7 @@ roblox.implementMethod("Instance", "GetAttributeChangedSignal", function(i, name
 end)
 roblox.implementMethod("Instance", "WaitForChild", function(i, name) return i:FindFirstChild(name) end)
 roblox.implementMethod("Sound", "Play", function() end)
+roblox.implementMethod("ParticleEmitter", "Emit", function() end)
 
 local moved = 0
 local frames = env.newSignal()
@@ -123,19 +125,20 @@ if process.args[1] then
 	local out = {}
 	local function dump(root)
 		for _, p in root:GetDescendants() do
+			local mesh = p:FindFirstChildOfClass("SpecialMesh")
 			if p:IsA("BasePart") and (p.Transparency or 0) < 1 then
-				local shape = if p:IsA("Part") then p.Shape.Name else "Block"
-				table.insert(out, { cf = { p.CFrame:GetComponents() }, s = { p.Size.X, p.Size.Y, p.Size.Z }, c = "#" .. p.Color:ToHex(), sh = shape, n = p.Material.Name == "Neon", t = p.Transparency })
+				local shape = if p:IsA("WedgePart") then "Wedge" elseif p:IsA("Part") then p.Shape.Name else "Block"
+				table.insert(out, { cf = { p.CFrame:GetComponents() }, s = { p.Size.X, p.Size.Y, p.Size.Z }, c = "#" .. p.Color:ToHex(), sh = if mesh then "Ball" else shape, n = p.Material.Name == "Neon", t = p.Transparency })
 			end
 		end
 	end
-	local Models = env.server("Models")
-	dump(Models.world({ -168, -84, 0, 84, 168 }))
-	local stages = { [1] = { 2 }, [2] = { 13 }, [4] = { 17 }, [5] = { 8 } }
+	local World = env.server("World")
+	dump(World.build({ -216, -108, 0, 108, 216 }))
+	local stages = { [1] = { 2 }, [2] = { 16 }, [4] = { 27 }, [5] = { #Config.Items } }
 	for i = 1, 10 do
-		local x = ((i - 1) % 5 - 2) * 84
+		local x = ((i - 1) % 5 - 2) * 108
 		local cf = CFrame.new(x, 0, if i <= 5 then -48 else 48) * CFrame.Angles(0, if i <= 5 then 0 else math.pi, 0)
-		dump((Models.plotBase(cf, i)))
+		dump((World.plot(cf, i)))
 		if stages[i] then
 			local d = Tycoon.newData()
 			for k = 1, stages[i][1] do d.owned[Config.Items[k].id] = true end

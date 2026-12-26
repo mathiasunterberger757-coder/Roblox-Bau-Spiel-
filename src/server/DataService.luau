@@ -47,6 +47,10 @@ function DataService.clean(raw: any): Tycoon.Data
 	data.cash = math.floor(number(raw.cash, data.cash))
 	data.rebirths = math.floor(number(raw.rebirths, 0))
 	data.lastSeen = number(raw.lastSeen, 0)
+	data.quest = math.max(1, math.floor(number(raw.quest, 1)))
+	for _, key in { "questBase", "guests", "rides", "upgrades", "dailyDay", "dailyStreak" } do
+		(data :: any)[key] = math.floor(number(raw[key], 0))
+	end
 	for _, item in Config.Items do
 		if type(raw.owned) == "table" and raw.owned[item.id] == true then
 			data.owned[item.id] = true
@@ -55,8 +59,8 @@ function DataService.clean(raw: any): Tycoon.Data
 			data.levels[item.id] = math.clamp(math.floor(number(raw.levels[item.id], 1)), 1, Config.MaxLevel)
 		end
 	end
-	-- wer nichts besitzt, muss sich immer den ersten Automaten leisten können
-	if next(data.owned) == nil then
+	-- wer keinen Automaten besitzt, muss sich immer den ersten Automaten leisten können
+	if not data.owned.slot1 then
 		data.cash = math.max(data.cash, Config.StartCash)
 	end
 	return data

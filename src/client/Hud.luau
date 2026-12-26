@@ -4,77 +4,142 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Cars = require(script.Parent:WaitForChild("Cars"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Economy = require(Shared.Economy)
 local Format = require(Shared.Format)
+local Theme = require(Shared.Theme)
 
 local Hud = {}
 
 local player = Players.LocalPlayer
-local GOLD = Color3.fromRGB(250, 200, 80)
-local GREEN = Color3.fromRGB(110, 235, 140)
-local RED = Color3.fromRGB(255, 110, 120)
-local WHITE = Color3.fromRGB(245, 242, 235)
-local PANEL = Color3.fromRGB(38, 20, 54)
-
+local PURE = Color3.new(1, 1, 1)
 local shownCash = 0
-
-local function corner(parent: Instance, radius: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
-	c.Parent = parent
-end
-
-local function stroke(parent: Instance, color: Color3)
-	local s = Instance.new("UIStroke")
-	s.Color = color
-	s.Thickness = 2
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = parent
-end
-
-local function label(parent: Instance, size: UDim2, position: UDim2, color: Color3, textSize: number): TextLabel
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Size = size
-	l.Position = position
-	l.Font = Enum.Font.FredokaOne
-	l.TextColor3 = color
-	l.TextSize = textSize
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.Text = ""
-	l.Parent = parent
-	return l
-end
-
-local function button(parent: Instance, size: UDim2, position: UDim2, color: Color3, text: string): TextButton
-	local b = Instance.new("TextButton")
-	b.Size = size
-	b.Position = position
-	b.BackgroundColor3 = color
-	b.Font = Enum.Font.FredokaOne
-	b.TextColor3 = Color3.fromRGB(30, 18, 40)
-	b.TextSize = 20
-	b.Text = text
-	b.Parent = parent
-	corner(b, 10)
-	return b
-end
 
 local gui: ScreenGui
 local cashLabel: TextLabel
+local coin: Frame
 local rateLabel: TextLabel
 local guestLabel: TextLabel
+local floorLabel: TextLabel
+local goalIcon: TextLabel
+local goalTitle: TextLabel
 local goalLabel: TextLabel
 local goalBar: Frame
 local rebirthButton: TextButton
 local toastFrame: Frame
+local questTitle: TextLabel
+local questLabel: TextLabel
+local questCount: TextLabel
+local questBar: Frame
+local carButton: TextButton
+local dailyPanel: Frame
+local dailyButton: TextButton
+local dailyTiles: { { face: Frame, amount: TextLabel, check: TextLabel, edge: UIStroke } } = {}
+local dailyClosed = 0 -- Tag, den der Spieler schon weggeklickt oder abgeholt hat
+local rushHolder: Frame
+local rushLabel: TextLabel
+
+----------------------------------------------------------------------
+-- Bausteine
+
+local function corner(parent: Instance, radius: UDim)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = radius
+	c.Parent = parent
+end
+
+local function gradient(parent: Instance, from: Color3, to: Color3, rotation: number)
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new(from, to)
+	g.Rotation = rotation
+	g.Parent = parent
+end
+
+local function goldEdge(parent: Instance, thickness: number)
+	local s = Instance.new("UIStroke")
+	s.Color = PURE
+	s.Thickness = thickness
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = parent
+	gradient(s, Theme.goldLight, Theme.goldDeep, 60)
+end
+
+local function frame(parent: Instance, size: UDim2, position: UDim2, color: Color3, radius: UDim?): Frame
+	local f = Instance.new("Frame")
+	f.Size = size
+	f.Position = position
+	f.BackgroundColor3 = color
+	f.BorderSizePixel = 0
+	f.Parent = parent
+	if radius then
+		corner(f, radius)
+	end
+	return f
+end
+
+-- Karte mit Schatten, Verlauf und Goldrand
+local function panel(parent: Instance, size: UDim2, position: UDim2, anchor: Vector2?): Frame
+	local holder = frame(parent, size, position, Theme.black)
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = anchor or Vector2.zero
+	local shadow = frame(holder, UDim2.new(1, 0, 1, 0), UDim2.fromOffset(0, 5), Theme.black, UDim.new(0, 18))
+	shadow.BackgroundTransparency = 0.55
+	local face = frame(holder, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), PURE, UDim.new(0, 18))
+	face.BackgroundTransparency = 0.04
+	gradient(face, Color3.fromRGB(92, 42, 126), Color3.fromRGB(26, 14, 42), 75)
+	goldEdge(face, 2)
+	local shine = frame(face, UDim2.new(1, -20, 0, 2), UDim2.fromOffset(10, 4), PURE, UDim.new(1, 0))
+	shine.BackgroundTransparency = 0.75
+	return holder
+end
+
+local function label(parent: Instance, size: UDim2, position: UDim2, color: Color3, textSize: number, font: Enum.Font?): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Size = size
+	l.Position = position
+	l.Font = font or Enum.Font.FredokaOne
+	l.TextColor3 = color
+	l.TextSize = textSize
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.TextTruncate = Enum.TextTruncate.AtEnd
+	l.Text = ""
+	l.ZIndex = 3
+	l.Parent = parent
+	return l
+end
+
+local function button(parent: Instance, size: UDim2, position: UDim2, from: Color3, to: Color3, text: string): TextButton
+	local b = Instance.new("TextButton")
+	b.Size = size
+	b.Position = position
+	b.BackgroundColor3 = PURE
+	b.AutoButtonColor = true
+	b.Font = Enum.Font.FredokaOne
+	b.TextColor3 = Theme.night
+	b.TextSize = 19
+	b.Text = text
+	b.ZIndex = 4
+	b.Parent = parent
+	corner(b, UDim.new(0, 14))
+	gradient(b, from, to, 90)
+	local scale = Instance.new("UIScale")
+	scale.Parent = b
+	b.MouseEnter:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1.05 }):Play()
+	end)
+	b.MouseLeave:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1 }):Play()
+	end)
+	return b
+end
 
 local function sound(pitch: number)
 	local s = Instance.new("Sound")
 	s.SoundId = "rbxasset://sounds/electronicpingshort.wav" -- liegt jedem Roblox-Client bei
-	s.Volume = 0.35
+	s.Volume = 0.3
 	s.PlaybackSpeed = pitch
 	s.Parent = gui
 	s.Ended:Connect(function()
@@ -83,56 +148,125 @@ local function sound(pitch: number)
 	s:Play()
 end
 
+----------------------------------------------------------------------
+
 local function buildRebirthPanel(remote: RemoteEvent): Frame
-	local panel = Instance.new("Frame")
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.45)
-	panel.Size = UDim2.fromOffset(340, 210)
-	panel.BackgroundColor3 = PANEL
-	panel.Visible = false
-	panel.Parent = gui
-	corner(panel, 16)
-	stroke(panel, GOLD)
-	local title = label(panel, UDim2.new(1, 0, 0, 34), UDim2.fromOffset(0, 12), GOLD, 26)
+	local holder = panel(gui, UDim2.fromOffset(400, 260), UDim2.fromScale(0.5, 0.46), Vector2.new(0.5, 0.5))
+	holder.Visible = false
+	local crown = label(holder, UDim2.new(1, 0, 0, 50), UDim2.fromOffset(0, 12), PURE, 42)
+	crown.TextXAlignment = Enum.TextXAlignment.Center
+	crown.Text = "👑"
+	local title = label(holder, UDim2.new(1, 0, 0, 34), UDim2.fromOffset(0, 62), Theme.goldLight, 28)
 	title.TextXAlignment = Enum.TextXAlignment.Center
 	title.Text = "Neueröffnung"
-	local text = label(panel, UDim2.new(1, -32, 0, 88), UDim2.fromOffset(16, 50), WHITE, 17)
+	local text = label(holder, UDim2.new(1, -44, 0, 84), UDim2.fromOffset(22, 98), Theme.white, 17, Enum.Font.GothamMedium)
 	text.TextWrapped = true
+	text.TextTruncate = Enum.TextTruncate.None
 	text.TextXAlignment = Enum.TextXAlignment.Center
-	text.Text = `Du fängst mit einem neuen Casino von vorne an. Geld und Gebäude sind weg, dafür verdienst du für immer {Config.RebirthBonus * 100} % mehr.`
-	local yes = button(panel, UDim2.fromOffset(148, 46), UDim2.new(0, 16, 1, -60), GREEN, "Neu eröffnen")
-	local no = button(panel, UDim2.fromOffset(148, 46), UDim2.new(1, -164, 1, -60), WHITE, "Lieber nicht")
+	text.Text = `Du fängst mit einem neuen Casino von vorne an. Geld und Gebäude sind weg, Autos und Garage bleiben. Dafür verdienst du für immer {Config.RebirthBonus * 100} % mehr.`
+	local yes = button(holder, UDim2.fromOffset(172, 50), UDim2.new(0, 20, 1, -68), Theme.goldLight, Theme.gold, "Neu eröffnen")
+	local no = button(holder, UDim2.fromOffset(172, 50), UDim2.new(1, -192, 1, -68), Theme.white, Theme.silver, "Lieber nicht")
 	yes.Activated:Connect(function()
 		remote:FireServer()
-		panel.Visible = false
+		holder.Visible = false
 	end)
 	no.Activated:Connect(function()
-		panel.Visible = false
+		holder.Visible = false
 	end)
-	return panel
+	return holder
+end
+
+local TOAST_ICONS: { [string]: string } = { neueroeffnung = "👑", auftrag = "🎯", tagesbonus = "🎁", fahrt = "🚗" }
+
+local function buildDailyPanel(remote: RemoteEvent): Frame
+	local holder = panel(gui, UDim2.fromOffset(700, 300), UDim2.fromScale(0.5, 0.46), Vector2.new(0.5, 0.5))
+	holder.Visible = false
+	local title = label(holder, UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, 16), Theme.goldLight, 32)
+	title.TextXAlignment = Enum.TextXAlignment.Center
+	title.Text = "🎁 Tagesbonus"
+	local text = label(holder, UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 56), Theme.white, 16, Enum.Font.GothamMedium)
+	text.TextXAlignment = Enum.TextXAlignment.Center
+	text.Text = "Komm jeden Tag wieder, dann wird der Bonus größer."
+	for day = 1, #Config.Daily do
+		local face = frame(holder, UDim2.fromOffset(86, 116), UDim2.fromOffset(26 + (day - 1) * 94, 94), PURE, UDim.new(0, 14))
+		gradient(face, Theme.plumLight, Theme.night, 90)
+		face.ZIndex = 3
+		local edge = Instance.new("UIStroke")
+		edge.Thickness = 2
+		edge.Color = Theme.plumLight
+		edge.Parent = face
+		local head = label(face, UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 6), Theme.white, 15)
+		head.TextXAlignment = Enum.TextXAlignment.Center
+		head.Text = `Tag {day}`
+		local check = label(face, UDim2.new(1, 0, 0, 48), UDim2.fromOffset(0, 28), PURE, 36)
+		check.TextXAlignment = Enum.TextXAlignment.Center
+		local amount = label(face, UDim2.new(1, -6, 0, 24), UDim2.fromOffset(3, 84), Theme.goldLight, 16)
+		amount.TextXAlignment = Enum.TextXAlignment.Center
+		dailyTiles[day] = { face = face, amount = amount, check = check, edge = edge }
+	end
+	local claim = button(holder, UDim2.fromOffset(240, 52), UDim2.new(0.5, -120, 1, -70), Color3.fromRGB(150, 255, 180), Color3.fromRGB(40, 176, 96), "Abholen")
+	claim.TextSize = 24
+	claim.Activated:Connect(function()
+		remote:FireServer()
+		dailyClosed = player:GetAttribute("TagesTag") :: number? or 0
+	end)
+	local close = button(holder, UDim2.fromOffset(38, 38), UDim2.new(1, -50, 0, 12), Theme.white, Theme.silver, "X")
+	close.Activated:Connect(function()
+		dailyClosed = player:GetAttribute("TagesTag") :: number? or 0
+	end)
+	return holder
 end
 
 function Hud.toast(kind: string, text: string)
-	local toast = Instance.new("TextLabel")
-	toast.Size = UDim2.fromOffset(340, 38)
-	toast.BackgroundColor3 = PANEL
-	toast.BackgroundTransparency = 0.1
-	toast.Font = Enum.Font.FredokaOne
-	toast.TextColor3 = if kind == "fehler" then RED elseif kind == "neueroeffnung" then GOLD else GREEN
-	toast.TextSize = 18
-	toast.TextWrapped = true
-	toast.AutomaticSize = Enum.AutomaticSize.Y
-	toast.Text = text
+	local isError = kind == "fehler"
+	local toast = frame(toastFrame, UDim2.fromOffset(400, if #text > 42 then 62 else 46), UDim2.fromScale(0, 0), PURE, UDim.new(0, 14))
 	toast.LayoutOrder = math.floor(os.clock() * 100)
-	toast.Parent = toastFrame
-	corner(toast, 10)
-	sound(if kind == "fehler" then 0.6 else 1.4)
-	task.delay(if #text > 40 then 6 else 2.5, function()
-		local tween = TweenService:Create(toast, TweenInfo.new(0.4), { BackgroundTransparency = 1, TextTransparency = 1 })
+	gradient(toast, if isError then Color3.fromRGB(150, 34, 58) else Color3.fromRGB(92, 42, 126), Theme.night, 60)
+	goldEdge(toast, 1.5)
+	local icon = label(toast, UDim2.new(0, 40, 1, 0), UDim2.fromOffset(12, 0), PURE, 24)
+	icon.Text = if isError then "⚠️" else TOAST_ICONS[kind] or "✨"
+	local message = label(toast, UDim2.new(1, -66, 1, 0), UDim2.fromOffset(54, 0), Theme.white, 18)
+	message.TextWrapped = true
+	message.TextTruncate = Enum.TextTruncate.None
+	message.Text = text
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.6
+	scale.Parent = toast
+	TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	sound(if isError then 0.6 else 1.4)
+	task.delay(if #text > 40 then 6 else 2.6, function()
+		local tween = TweenService:Create(scale, TweenInfo.new(0.2), { Scale = 0 })
 		tween.Completed:Connect(function()
 			toast:Destroy()
 		end)
 		tween:Play()
+	end)
+	if not isError then
+		Hud.confetti()
+	end
+end
+
+-- Goldregen um die Spielfigur nach einem Kauf
+function Hud.confetti()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Color = ColorSequence.new(Theme.goldLight, Theme.pink)
+	emitter.LightEmission = 0.8
+	emitter.Size = NumberSequence.new(0.7, 0)
+	emitter.Lifetime = NumberRange.new(0.8, 1.4)
+	emitter.Speed = NumberRange.new(10, 18)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Acceleration = Vector3.new(0, -22, 0)
+	emitter.Enabled = false
+	emitter.Parent = root
+	emitter:Emit(45)
+	task.delay(2, function()
+		emitter:Destroy()
 	end)
 end
 
@@ -150,19 +284,21 @@ function Hud.collected(position: Vector3, amount: number)
 	board.Size = UDim2.fromScale(8, 2)
 	board.AlwaysOnTop = true
 	board.LightInfluence = 0
+	board.MaxDistance = 120
 	board.Parent = anchor
 	local text = Instance.new("TextLabel")
 	text.Size = UDim2.fromScale(1, 1)
 	text.BackgroundTransparency = 1
 	text.Font = Enum.Font.FredokaOne
 	text.TextScaled = true
-	text.TextColor3 = GREEN
-	text.TextStrokeTransparency = 0.3
+	text.TextColor3 = Theme.goldLight
+	text.TextStrokeColor3 = Theme.night
+	text.TextStrokeTransparency = 0.1
 	text.Text = "+" .. Format.money(amount)
 	text.Parent = board
 	anchor.Parent = Workspace
 	sound(1.8)
-	TweenService:Create(board, TweenInfo.new(1.1), { StudsOffsetWorldSpace = Vector3.new(0, 4, 0) }):Play()
+	TweenService:Create(board, TweenInfo.new(1.1, Enum.EasingStyle.Quad), { StudsOffsetWorldSpace = Vector3.new(0, 4, 0) }):Play()
 	local fade = TweenService:Create(text, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 })
 	fade.Completed:Connect(function()
 		anchor:Destroy()
@@ -170,121 +306,198 @@ function Hud.collected(position: Vector3, amount: number)
 	fade:Play()
 end
 
-function Hud.start(rebirthRemote: RemoteEvent)
+function Hud.start(rebirthRemote: RemoteEvent, dailyRemote: RemoteEvent, carRemote: RemoteEvent)
 	gui = Instance.new("ScreenGui")
 	gui.Name = "CasinoHud"
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local box = Instance.new("Frame")
-	box.Position = UDim2.new(0, 14, 0, 14)
-	box.Size = UDim2.fromOffset(220, 96)
-	box.BackgroundColor3 = PANEL
-	box.BackgroundTransparency = 0.1
-	box.Parent = gui
-	corner(box, 14)
-	stroke(box, GOLD)
-	cashLabel = label(box, UDim2.new(1, -28, 0, 36), UDim2.fromOffset(14, 8), GOLD, 30)
-	rateLabel = label(box, UDim2.new(1, -28, 0, 20), UDim2.fromOffset(14, 44), GREEN, 16)
-	guestLabel = label(box, UDim2.new(1, -28, 0, 20), UDim2.fromOffset(14, 66), WHITE, 16)
-
-	local goal = Instance.new("Frame")
-	goal.AnchorPoint = Vector2.new(0.5, 0)
-	goal.Position = UDim2.new(0.5, 0, 0, 14)
-	goal.Size = UDim2.fromOffset(300, 46)
-	goal.BackgroundColor3 = PANEL
-	goal.BackgroundTransparency = 0.1
-	goal.Parent = gui
-	corner(goal, 12)
-	goalLabel = label(goal, UDim2.new(1, -20, 0, 24), UDim2.fromOffset(10, 4), WHITE, 16)
-	goalLabel.TextXAlignment = Enum.TextXAlignment.Center
-	goalLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	local track = Instance.new("Frame")
-	track.Position = UDim2.new(0, 12, 1, -15)
-	track.Size = UDim2.new(1, -24, 0, 8)
-	track.BackgroundColor3 = Color3.fromRGB(80, 56, 100)
-	track.Parent = goal
-	corner(track, 4)
-	goalBar = Instance.new("Frame")
-	goalBar.Size = UDim2.fromScale(0, 1)
-	goalBar.BackgroundColor3 = GREEN
-	goalBar.Parent = track
-	corner(goalBar, 4)
-
-	-- auf kleinen Bildschirmen wandert das Ziel unter die Geldanzeige
-	local camera = Workspace.CurrentCamera
-	local function layout()
-		if camera.ViewportSize.X < 800 then
-			goal.AnchorPoint = Vector2.zero
-			goal.Position = UDim2.fromOffset(14, 118)
-			goal.Size = UDim2.fromOffset(220, 46)
-			goalLabel.TextSize = 13
-		else
-			goal.AnchorPoint = Vector2.new(0.5, 0)
-			goal.Position = UDim2.new(0.5, 0, 0, 14)
-			goal.Size = UDim2.fromOffset(300, 46)
-			goalLabel.TextSize = 16
-		end
+	-- alles skaliert mit der Bildschirmgröße
+	local left = frame(gui, UDim2.fromOffset(300, 440), UDim2.fromOffset(16, 12), PURE)
+	left.BackgroundTransparency = 1
+	local scales: { UIScale } = {}
+	local function scaled(target: Instance)
+		local scale = Instance.new("UIScale")
+		scale.Parent = target
+		table.insert(scales, scale)
 	end
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
-	layout()
+	scaled(left)
 
-	toastFrame = Instance.new("Frame")
-	toastFrame.AnchorPoint = Vector2.new(0.5, 1)
-	toastFrame.Position = UDim2.new(0.5, 0, 1, -110)
-	toastFrame.Size = UDim2.fromOffset(340, 200)
-	toastFrame.BackgroundTransparency = 1
-	toastFrame.Parent = gui
-	local list = Instance.new("UIListLayout")
-	list.VerticalAlignment = Enum.VerticalAlignment.Bottom
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, 6)
-	list.Parent = toastFrame
+	-- Geldkarte mit Münze
+	local money = panel(left, UDim2.fromOffset(300, 112), UDim2.fromOffset(0, 0))
+	coin = frame(money, UDim2.fromOffset(58, 58), UDim2.fromOffset(43, 41), PURE, UDim.new(1, 0))
+	coin.AnchorPoint = Vector2.new(0.5, 0.5)
+	coin.ZIndex = 3
+	gradient(coin, Theme.goldLight, Theme.goldDeep, 60)
+	local inner = frame(coin, UDim2.fromScale(0.78, 0.78), UDim2.fromScale(0.11, 0.11), PURE, UDim.new(1, 0))
+	inner.ZIndex = 3
+	gradient(inner, Theme.gold, Theme.goldLight, 60)
+	local sign = label(coin, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Theme.goldDeep, 34)
+	sign.TextXAlignment = Enum.TextXAlignment.Center
+	sign.Text = "$"
+	cashLabel = label(money, UDim2.fromOffset(204, 42), UDim2.fromOffset(84, 8), PURE, 38)
+	gradient(cashLabel, Theme.goldLight, Theme.gold, 90)
+	rateLabel = label(money, UDim2.fromOffset(204, 20), UDim2.fromOffset(84, 48), Theme.green, 16)
+	local line = frame(money, UDim2.new(1, -32, 0, 1), UDim2.fromOffset(16, 77), Theme.gold)
+	line.BackgroundTransparency = 0.6
+	line.ZIndex = 3
+	guestLabel = label(money, UDim2.fromOffset(134, 24), UDim2.fromOffset(18, 82), Theme.white, 16)
+	floorLabel = label(money, UDim2.fromOffset(134, 24), UDim2.fromOffset(160, 82), Theme.white, 16)
 
-	local panel = buildRebirthPanel(rebirthRemote)
-	rebirthButton = button(gui, UDim2.fromOffset(220, 42), UDim2.fromOffset(14, 172), GOLD, "Neueröffnung")
-	rebirthButton.TextSize = 17
+	-- nächstes Ziel
+	local goal = panel(left, UDim2.fromOffset(300, 82), UDim2.fromOffset(0, 126))
+	goalIcon = label(goal, UDim2.fromOffset(44, 44), UDim2.fromOffset(14, 8), PURE, 34)
+	goalIcon.TextXAlignment = Enum.TextXAlignment.Center
+	goalTitle = label(goal, UDim2.fromOffset(220, 18), UDim2.fromOffset(68, 9), Theme.goldLight, 14)
+	goalLabel = label(goal, UDim2.fromOffset(220, 24), UDim2.fromOffset(68, 27), Theme.white, 19)
+	local track = frame(goal, UDim2.new(1, -28, 0, 14), UDim2.new(0, 14, 1, -24), Theme.night, UDim.new(1, 0))
+	track.ZIndex = 3
+	goalBar = frame(track, UDim2.fromScale(0, 1), UDim2.fromScale(0, 0), PURE, UDim.new(1, 0))
+	goalBar.ZIndex = 3
+	gradient(goalBar, Color3.fromRGB(150, 255, 180), Color3.fromRGB(40, 176, 96), 90)
+
+	-- laufender Auftrag
+	local quest = panel(left, UDim2.fromOffset(300, 82), UDim2.fromOffset(0, 222))
+	local questIcon = label(quest, UDim2.fromOffset(44, 44), UDim2.fromOffset(14, 8), PURE, 32)
+	questIcon.TextXAlignment = Enum.TextXAlignment.Center
+	questIcon.Text = "🎯"
+	questTitle = label(quest, UDim2.fromOffset(220, 18), UDim2.fromOffset(68, 9), Theme.pink, 14)
+	questLabel = label(quest, UDim2.fromOffset(222, 24), UDim2.fromOffset(68, 27), Theme.white, 16)
+	local questTrack = frame(quest, UDim2.new(1, -28, 0, 16), UDim2.new(0, 14, 1, -25), Theme.night, UDim.new(1, 0))
+	questTrack.ZIndex = 3
+	questBar = frame(questTrack, UDim2.fromScale(0, 1), UDim2.fromScale(0, 0), PURE, UDim.new(1, 0))
+	questBar.ZIndex = 3
+	gradient(questBar, Color3.fromRGB(255, 150, 210), Color3.fromRGB(200, 40, 130), 90)
+	questCount = label(questTrack, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), PURE, 13)
+	questCount.TextXAlignment = Enum.TextXAlignment.Center
+
+	carButton = button(left, UDim2.fromOffset(300, 42), UDim2.fromOffset(0, 318), Theme.white, Theme.silver, "🚗 Auto zurückholen")
+	carButton.Visible = false
+	carButton.Activated:Connect(function()
+		carRemote:FireServer()
+	end)
+
+	-- weggeklickter Tagesbonus bleibt abholbar
+	dailyButton = button(left, UDim2.fromOffset(62, 62), UDim2.fromOffset(314, 0), Theme.goldLight, Theme.gold, "🎁")
+	dailyButton.TextSize = 34
+	dailyButton.Visible = false
+	dailyButton.Activated:Connect(function()
+		dailyClosed = 0
+	end)
+
+	-- Goldene Minute
+	rushHolder = panel(gui, UDim2.fromOffset(430, 50), UDim2.new(0.5, 0, 0, 12), Vector2.new(0.5, 0))
+	rushLabel = label(rushHolder, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Theme.goldLight, 20)
+	rushLabel.TextXAlignment = Enum.TextXAlignment.Center
+	rushHolder.Visible = false
+	scaled(rushHolder)
+
+	dailyPanel = buildDailyPanel(dailyRemote)
+	scaled(dailyPanel)
+
+	local dialog = buildRebirthPanel(rebirthRemote)
+	scaled(dialog)
+	rebirthButton = button(left, UDim2.fromOffset(300, 48), UDim2.fromOffset(0, 370), Theme.goldLight, Theme.gold, "Neueröffnung")
 	rebirthButton.Visible = false
 	rebirthButton.Activated:Connect(function()
-		local rebirths = player:GetAttribute("Neueroeffnungen") :: number? or 0
-		local cost = Economy.rebirthCost(rebirths)
-		local cash = player:GetAttribute("Geld") :: number? or 0
-		if cash >= cost then
-			panel.Visible = not panel.Visible
+		local cost = Economy.rebirthCost(player:GetAttribute("Neueroeffnungen") :: number? or 0)
+		if (player:GetAttribute("Geld") :: number? or 0) >= cost then
+			dialog.Visible = not dialog.Visible
 		else
 			Hud.toast("fehler", `Für die Neueröffnung brauchst du {Format.money(cost)}`)
 		end
 	end)
+
+	toastFrame = frame(gui, UDim2.fromOffset(400, 220), UDim2.new(0.5, 0, 1, -120), PURE)
+	toastFrame.AnchorPoint = Vector2.new(0.5, 1)
+	toastFrame.BackgroundTransparency = 1
+	scaled(toastFrame)
+	local list = Instance.new("UIListLayout")
+	list.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Padding = UDim.new(0, 8)
+	list.Parent = toastFrame
+
+	local camera = Workspace.CurrentCamera
+	local function layout()
+		local size = camera.ViewportSize
+		for _, scale in scales do
+			scale.Scale = math.clamp(math.min(size.X / 1280, size.Y / 760), 0.55, 1.25)
+		end
+	end
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
+	layout()
 end
+
+local lastCash = 0
 
 -- `goalPad`: günstigste offene Kaufplatte
 function Hud.update(dt: number, goalPad: Instance?)
 	local cash = player:GetAttribute("Geld") :: number? or 0
+	if cash > lastCash then
+		coin.Size = UDim2.fromOffset(68, 68) -- Münze hüpft bei Einnahmen
+		TweenService:Create(coin, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(58, 58) }):Play()
+	end
+	lastCash = cash
 	shownCash += (cash - shownCash) * math.min(1, dt * 10)
 	if math.abs(cash - shownCash) < 1 then
 		shownCash = cash
 	end
 	cashLabel.Text = Format.money(shownCash + 1e-6)
-	rateLabel.Text = `ca. {Format.money(player:GetAttribute("ProMinute") :: number? or 0)} pro Minute`
-	guestLabel.Text = `{player:GetAttribute("Gaeste") or 0} Gäste im Casino`
+	rateLabel.Text = `▲ {Format.money(player:GetAttribute("ProMinute") :: number? or 0)} pro Minute`
+	local guests = player:GetAttribute("Gaeste") :: number? or 0
+	guestLabel.Text = `👥 {guests} {if guests == 1 then "Gast" else "Gäste"}`
+	local floors = player:GetAttribute("Etagen") :: number? or 1
+	floorLabel.Text = `🏢 {floors} von 4 Etagen`
 
 	local rebirths = player:GetAttribute("Neueroeffnungen") :: number? or 0
+	local rebirthCost = Economy.rebirthCost(rebirths)
 	rebirthButton.Visible = player:GetAttribute("GoldeneFassade") == true
-	rebirthButton.Text = `Neueröffnung ({Format.money(Economy.rebirthCost(rebirths))})`
+	rebirthButton.Text = `👑 Neueröffnung ({Format.money(rebirthCost)})`
 
+	carButton.Visible = player:GetAttribute("HatAuto") == true
+
+	local target = player:GetAttribute("AuftragZiel") :: number? or 1
+	local value = player:GetAttribute("AuftragStand") :: number? or 0
+	questTitle.Text = `AUFTRAG: +{Format.money(player:GetAttribute("AuftragLohn") :: number? or 0)}`
+	questLabel.Text = player:GetAttribute("Auftrag") :: string? or ""
+	questCount.Text = `{value} / {target}`
+	questBar.Size = UDim2.fromScale(math.clamp(value / target, 0, 1), 1)
+
+	local rush, seconds = Economy.rush(Workspace:GetServerTimeNow())
+	rushHolder.Visible = rush or seconds < 15
+	rushLabel.Text = if rush then `✨ GOLDENE MINUTE: doppelte Einnahmen! {math.ceil(seconds)} s` else `Goldene Minute in {math.ceil(seconds)} s`
+
+	local day = player:GetAttribute("TagesTag") :: number? or 0
+	if day == 0 then
+		dailyClosed = 0
+	end
+	dailyPanel.Visible = day > 0 and dailyClosed ~= day and not Cars.driving()
+	dailyButton.Visible = day > 0 and not dailyPanel.Visible
+	if dailyPanel.Visible then
+		local perMinute = player:GetAttribute("ProMinute") :: number? or 0
+		for i, tile in dailyTiles do
+			tile.amount.Text = Format.money(Economy.dailyReward(i, perMinute))
+			tile.check.Text = if i < day then "✅" elseif i == #dailyTiles then "👑" else "💰"
+			tile.edge.Color = if i == day then Theme.goldLight else Theme.plumLight
+			tile.face.BackgroundTransparency = if i < day then 0.5 else 0
+		end
+	end
+
+	local price, title, icon = nil :: number?, "Spielstand wird geladen", "⏳"
 	if goalPad then
-		local price = goalPad:GetAttribute("Kosten") :: number
-		goalLabel.Text = if cash >= price
-			then `Jetzt kaufen: {goalPad:GetAttribute("Titel")}!`
-			else `Nächstes Ziel: {goalPad:GetAttribute("Titel")} ({Format.money(price)})`
-		goalBar.Size = UDim2.fromScale(math.clamp(cash / price, 0, 1), 1)
+		price, title, icon = goalPad:GetAttribute("Kosten") :: number, goalPad:GetAttribute("Titel") :: string, goalPad:GetAttribute("Symbol") :: string
 	elseif player:GetAttribute("Bereit") then
-		local cost = Economy.rebirthCost(rebirths)
-		goalLabel.Text = `Nächstes Ziel: Neueröffnung ({Format.money(cost)})`
-		goalBar.Size = UDim2.fromScale(math.clamp(cash / cost, 0, 1), 1)
+		price, title, icon = rebirthCost, "Neueröffnung", "👑"
+	end
+	goalIcon.Text = icon
+	goalLabel.Text = title
+	if price then
+		goalTitle.Text = if cash >= price then "JETZT KAUFEN!" else `NÄCHSTES ZIEL: {Format.money(price)}`
+		goalBar.Size = UDim2.fromScale(math.clamp(cash / price, 0.04, 1), 1)
 	else
-		goalLabel.Text = "Spielstand wird geladen ..."
+		goalTitle.Text = "EINEN MOMENT"
 		goalBar.Size = UDim2.fromScale(0, 1)
 	end
 end

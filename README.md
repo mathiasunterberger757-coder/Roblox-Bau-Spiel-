@@ -1,6 +1,7 @@
 # Casino-Tycoon (Arbeitstitel)
 
-Roblox-Tycoon: Du startest mit einem Spielautomaten, Gäste kommen und bezahlen, das Casino wächst Saal für Saal.
+Roblox-Tycoon: Du startest mit einem Spielautomaten, Gäste kommen und bezahlen, das Casino wächst auf bis zu vier Etagen (Automaten, Roulette und Würfel, Karten, VIP-Lounge).
+Dazu kommen Aufträge, Tagesbonus, eine Goldene Minute mit doppelten Einnahmen, Autos mit Garage und Gästefahrten sowie die Neueröffnung mit dauerhaftem Bonus.
 Bis zu 10 Spieler bauen nebeneinander an einer Straße.
 
 ## Starten
@@ -29,8 +30,11 @@ Roblox verbietet spielbares Glücksspiel, auch simuliertes
 
 - `src/shared/Config.luau`: alle Preise, Einnahmen, Positionen
 - `src/shared/Economy.luau`: Rechenlogik
-- `src/server`: Casinos, Gäste, Modelle, Speichern
-- `src/client`: Anzeige, Gästefiguren, Animationen
+- `src/shared/Figure.luau`, `Theme.luau`: Figuren und Farben
+- `src/server/Tycoon.luau`: ein Casino mit Käufen, Gästen, Aufträgen, Fahrten
+- `src/server/World.luau`, `Building.luau`, `Stations.luau`, `Decor.luau`, `Car.luau`: alle Modelle, gebaut mit `Kit.luau`
+- `src/server/DataService.luau`: Speichern
+- `src/client`: Anzeige, Gästefiguren, Animationen, Autosteuerung
 
 ## Tests
 

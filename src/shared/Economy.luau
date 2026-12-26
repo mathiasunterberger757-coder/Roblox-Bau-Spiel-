@@ -34,18 +34,14 @@ function Economy.available(owned: Owned): { Config.Item }
 	return list
 end
 
-function Economy.hallCount(owned: Owned): number
+function Economy.floorCount(owned: Owned): number
 	local count = 1
 	for _, item in Config.Items do
-		if item.kind == "hall" and owned[item.id] then
+		if item.kind == "floor" and owned[item.id] then
 			count += 1
 		end
 	end
 	return count
-end
-
-function Economy.hallDepth(halls: number): number
-	return Config.FirstHallDepth + (halls - 1) * Config.HallDepth
 end
 
 function Economy.levelFactor(level: number): number
@@ -101,7 +97,7 @@ function Economy.incomePerSecond(owned: Owned, levels: Levels, rebirths: number)
 	for _, item in Config.Items do
 		if item.kind == "station" and owned[item.id] then
 			local station = Config.Stations[item.station :: string]
-			local plays = #station.seats / (station.playTime + 8)
+			local plays = #station.seats / (station.playTime + 11)
 			demand += plays
 			income += plays * Economy.fee(item.id, levels[item.id] or 1, factor)
 		end
@@ -117,6 +113,35 @@ end
 function Economy.offlineIncome(owned: Owned, levels: Levels, rebirths: number, seconds: number): number
 	local counted = math.clamp(seconds, 0, Config.OfflineMaxSeconds)
 	return math.floor(Economy.incomePerSecond(owned, levels, rebirths) * counted * Config.OfflineShare)
+end
+
+-- Zahlen Gäste gerade doppelt? Gibt auch die Sekunden bis zum Ende oder bis zur nächsten Runde zurück.
+function Economy.rush(now: number): (boolean, number)
+	local t = now % Config.RushEvery
+	local start = Config.RushEvery - Config.RushSeconds
+	if t >= start then
+		return true, Config.RushEvery - t
+	end
+	return false, start - t
+end
+
+function Economy.dailyReward(day: number, perMinute: number): number
+	local reward = Config.Daily[math.clamp(day, 1, #Config.Daily)]
+	return math.floor(math.max(reward.cash, reward.minutes * perMinute))
+end
+
+-- Auftrag Nummer `index`; true = Endlos-Auftrag, der ab dem Start neu zählt
+function Economy.quest(index: number): (Config.Quest, boolean)
+	local quest = Config.Quests[index]
+	if quest then
+		return quest, false
+	end
+	return Config.QuestLoop[(index - #Config.Quests - 1) % #Config.QuestLoop + 1], true
+end
+
+function Economy.rideReward(owned: Owned, perMinute: number): number
+	local reward = math.max(Config.RideBase, perMinute * Config.RideMinutes)
+	return math.floor(if owned.garage then reward * 2 else reward)
 end
 
 function Economy.rebirthCost(rebirths: number): number

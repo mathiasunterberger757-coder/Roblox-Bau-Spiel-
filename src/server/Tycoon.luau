@@ -7,7 +7,12 @@ local Config = require(Shared.Config)
 local Economy = require(Shared.Economy)
 local Format = require(Shared.Format)
 local GuestPath = require(Shared.GuestPath)
-local Models = require(script.Parent.Models)
+local Theme = require(Shared.Theme)
+local Building = require(script.Parent.Building)
+local Car = require(script.Parent.Car)
+local Decor = require(script.Parent.Decor)
+local Kit = require(script.Parent.Kit)
+local Stations = require(script.Parent.Stations)
 
 local Tycoon = {}
 Tycoon.__index = Tycoon
@@ -18,6 +23,13 @@ export type Data = {
 	levels: { [string]: number },
 	rebirths: number,
 	lastSeen: number,
+	quest: number, -- Nummer des laufenden Auftrags
+	questBase: number, -- Zählerstand beim Start eines Endlos-Auftrags
+	guests: number,
+	rides: number,
+	upgrades: number,
+	dailyDay: number, -- Tag der letzten Abholung
+	dailyStreak: number,
 }
 
 type Station = {
@@ -52,7 +64,7 @@ export type Hooks = {
 }
 
 function Tycoon.newData(): Data
-	return { cash = Config.StartCash, owned = {}, levels = {}, rebirths = 0, lastSeen = 0 }
+	return { cash = Config.StartCash, owned = {}, levels = {}, rebirths = 0, lastSeen = 0, quest = 1, questBase = 0, guests = 0, rides = 0, upgrades = 0, dailyDay = 0, dailyStreak = 0 }
 end
 
 function Tycoon.new(player: Player, cf: CFrame, data: Data, hooks: Hooks)
@@ -86,6 +98,11 @@ function Tycoon.new(player: Player, cf: CFrame, data: Data, hooks: Hooks)
 	self.boardLabels = {} :: { TextLabel }
 	self.guestCount = 0
 	self.nextGuest = 0
+	self.car = nil :: Car.Car?
+	self.marker = nil :: Model?
+	self.ridePhase = "wait" :: "wait" | "pickup" | "deliver"
+	self.rideReady = 0
+	self.rideSide = 1
 	self.nextCashier = 0
 	self:rebuild()
 	return self
@@ -93,8 +110,12 @@ end
 
 export type Tycoon = typeof(Tycoon.new(nil :: any, nil :: any, nil :: any, nil :: any))
 
-local function place(self: Tycoon, x: number, z: number): CFrame
-	return self.cf * CFrame.new(x, 0.2, z)
+local function floorY(item: Config.Item): number
+	return ((item.floor or 1) - 1) * Config.FloorHeight + 0.2
+end
+
+local function place(self: Tycoon, item: Config.Item, x: number, z: number): CFrame
+	return self.cf * CFrame.new(x, floorY(item), z)
 end
 
 function Tycoon.factor(self: Tycoon): number
@@ -105,13 +126,19 @@ function Tycoon.level(self: Tycoon, id: string): number
 	return self.data.levels[id] or 1
 end
 
+function Tycoon.perMinute(self: Tycoon): number
+	return Economy.incomePerSecond(self.data.owned, self.data.levels, self.data.rebirths) * 60
+end
+
 function Tycoon.publish(self: Tycoon)
 	local player, data = self.player, self.data
-	local perMinute = Economy.incomePerSecond(data.owned, data.levels, data.rebirths) * 60
+	local perMinute = self:perMinute()
 	player:SetAttribute("Geld", data.cash)
 	player:SetAttribute("Neueroeffnungen", data.rebirths)
 	player:SetAttribute("ProMinute", perMinute)
+	player:SetAttribute("Etagen", Economy.floorCount(data.owned))
 	player:SetAttribute("GoldeneFassade", data.owned.gold == true)
+	player:SetAttribute("HatAuto", data.owned.car == true)
 	player:SetAttribute("Gaeste", #self.guests)
 
 	local machines = 0
@@ -136,18 +163,34 @@ function Tycoon.rebuildShell(self: Tycoon)
 		self.building:Destroy()
 	end
 	local owned = self.data.owned
-	local halls = Economy.hallCount(owned)
-	local title = string.upper(self.player.DisplayName) .. "S CASINO"
-	local model = Models.building(self.cf, halls, Economy.hallDepth(halls), title, owned.neon == true, owned.gold == true)
+	local floors = Economy.floorCount(owned)
+	local model = Building.build(self.cf, {
+		floors = floors,
+		title = string.upper(self.player.DisplayName) .. "S CASINO",
+		neon = owned.neon == true,
+		gold = owned.gold == true,
+		onLift = function(player, level)
+			self:lift(player, level)
+		end,
+	})
 	model.Parent = self.folder
 	self.building = model
 
 	if self.board then
 		self.board:Destroy()
 	end
-	local board, labels = Models.board(self.cf, Models.buildingHeight(halls) + 11)
+	local board, labels = Building.board(self.cf, Building.height(floors) + 20)
 	board.Parent = self.folder
 	self.board, self.boardLabels = board, labels
+end
+
+function Tycoon.lift(self: Tycoon, player: Player, level: number)
+	local character = player.Character
+	if self.destroyed or not character or level > Economy.floorCount(self.data.owned) then
+		return
+	end
+	-- vor dem Lift ankommen, mit Blick in den Saal
+	character:PivotTo(self.cf * CFrame.new(0, (level - 1) * Config.FloorHeight + 3.6, Config.LiftZ + 5) * CFrame.Angles(0, math.pi, 0))
 end
 
 function Tycoon.refreshStation(self: Tycoon, station: Station)
@@ -156,7 +199,7 @@ function Tycoon.refreshStation(self: Tycoon, station: Station)
 	local cap = Economy.tillCap(station.id, level, factor)
 	local full = station.till >= cap
 	station.label.Text = if full then `VOLL! {Format.money(station.till)}` else Format.money(station.till)
-	station.label.TextColor3 = if full then Models.Colors.pink else Models.Colors.gold
+	station.label.TextColor3 = if full then Theme.pink else Theme.goldLight
 	station.model:SetAttribute("Belegt", station.busy)
 end
 
@@ -171,16 +214,16 @@ function Tycoon.refreshPrompt(self: Tycoon, station: Station)
 end
 
 function Tycoon.stationModel(self: Tycoon, id: string, kind: string, cf: CFrame): (Model, TextLabel, ProximityPrompt)
-	local model = Models.station(kind, cf, self:level(id))
+	local model = Stations.build(kind, cf, self:level(id))
 	model:SetAttribute("Art", kind)
 	model:SetAttribute("Belegt", 0)
 
 	-- unsichtbarer Anker für Kassenanzeige und Verbessern-Knopf
-	local anchor = Models.part(model, cf * CFrame.new(0, 3.5, -2), Vector3.new(1, 1, 1), Models.Colors.gold, { Transparency = 1, CanCollide = false, CanTouch = false, CanQuery = false, Name = "Anker" })
+	local anchor = Kit.box(model, cf * CFrame.new(0, 3.5, -2), Vector3.new(1, 1, 1), Theme.gold, { Transparency = 1, CanCollide = false, CanTouch = false, CanQuery = false, Name = "Anker" })
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Kasse"
 	gui.Size = UDim2.fromScale(7, 1.5)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, if kind == "wheel" then 11.5 else 7, 0)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, if kind == "wheel" then 12 elseif kind == "goldslot" then 10 elseif kind == "slot" then 7.8 else 5.5, 0)
 	gui.MaxDistance = 70
 	gui.LightInfluence = 0
 	local label = Instance.new("TextLabel")
@@ -209,8 +252,8 @@ end
 function Tycoon.addStation(self: Tycoon, item: Config.Item)
 	local kind = item.station :: string
 	local info = Config.Stations[kind]
-	local at = self.cf * Vector3.new(item.x, 0.2, item.z)
-	local cf = CFrame.lookAt(at, self.cf * Vector3.new(0, 0.2, item.z))
+	local at = self.cf * Vector3.new(item.x, floorY(item), item.z)
+	local cf = CFrame.lookAt(at, self.cf * Vector3.new(0, floorY(item), item.z))
 	local model, label, prompt = self:stationModel(item.id, kind, cf)
 	local station: Station = {
 		id = item.id,
@@ -231,7 +274,7 @@ function Tycoon.addStation(self: Tycoon, item: Config.Item)
 end
 
 function Tycoon.addDecor(self: Tycoon, item: Config.Item)
-	local model = Models.decor(item.id, place(self, item.x, item.z))
+	local model = Decor.build(item.id, self.cf * CFrame.new(item.x, 0, item.z))
 	if model then
 		model.Parent = self.folder
 		self.decor[item.id] = model
@@ -242,9 +285,9 @@ function Tycoon.padPosition(self: Tycoon, item: Config.Item): CFrame
 	if item.kind == "station" then
 		local info = Config.Stations[item.station :: string]
 		local dist = info.seats[math.ceil(#info.seats / 2)].Y
-		return place(self, item.x - math.sign(item.x) * dist, item.z)
+		return place(self, item, item.x - math.sign(item.x) * dist, item.z)
 	end
-	return place(self, item.padX or item.x, item.padZ or item.z)
+	return place(self, item, item.padX or item.x, item.padZ or item.z)
 end
 
 function Tycoon.refreshPads(self: Tycoon)
@@ -257,10 +300,11 @@ function Tycoon.refreshPads(self: Tycoon)
 	for _, item in Economy.available(self.data.owned) do
 		if not self.pads[item.id] then
 			local id = item.id
-			local pad, plate = Models.pad(self:padPosition(item), item.name, Format.money(item.price), item.hint)
+			local pad, plate = Building.pad(self:padPosition(item), item.name, Format.money(item.price), item.hint, item.icon)
 			pad:SetAttribute("Kauf", id)
 			pad:SetAttribute("Kosten", item.price)
 			pad:SetAttribute("Titel", item.name)
+			pad:SetAttribute("Symbol", item.icon)
 			pad.Parent = self.padFolder
 			self.pads[id] = pad
 			plate.Touched:Connect(function(hit)
@@ -283,6 +327,7 @@ function Tycoon.rebuild(self: Tycoon)
 	for _, pad in self.pads do
 		pad:Destroy()
 	end
+	self:removeCar()
 	table.clear(self.stations)
 	table.clear(self.decor)
 	table.clear(self.pads)
@@ -296,6 +341,7 @@ function Tycoon.rebuild(self: Tycoon)
 			end
 		end
 	end
+	self:parkCar()
 	self:refreshPads()
 	self:publish()
 end
@@ -316,7 +362,10 @@ function Tycoon.buy(self: Tycoon, id: string): boolean
 	elseif item.kind == "decor" then
 		self:addDecor(item)
 	end
-	if item.kind == "hall" or id == "neon" or id == "gold" then
+	if item.kind == "car" or id == "garage" then
+		self:parkCar()
+	end
+	if item.kind == "floor" or id == "neon" or id == "gold" then
 		self:rebuildShell()
 	end
 	self:refreshPads()
@@ -342,6 +391,7 @@ function Tycoon.upgrade(self: Tycoon, id: string): boolean
 	end
 	data.cash -= cost
 	data.levels[id] = level + 1
+	data.upgrades += 1
 	if level + 1 == 5 or level + 1 == 10 then
 		-- neue Optik (Silber, Gold)
 		station.model:Destroy()
@@ -361,11 +411,168 @@ function Tycoon.rebirth(self: Tycoon): boolean
 	end
 	self:clearGuests()
 	data.cash = Config.StartCash
-	data.owned = {}
+	local kept = {}
+	for _, item in Config.Items do
+		if item.keep and data.owned[item.id] then
+			kept[item.id] = true
+		end
+	end
+	data.owned = kept
 	data.levels = {}
 	data.rebirths += 1
 	self:rebuild()
 	self.hooks.notify("neueroeffnung", `Neueröffnung! Dauerhaft +{Config.RebirthBonus * 100 * data.rebirths} % Einnahmen`)
+	return true
+end
+
+----------------------------------------------------------------------
+-- Auto und Gästefahrten
+
+function Tycoon.removeCar(self: Tycoon)
+	if self.car then
+		self.car.model:Destroy()
+		self.car = nil
+	end
+	self:setMarker(nil, "")
+	self.ridePhase = "wait"
+end
+
+-- bestes Auto an den Parkplatz stellen (nach Kauf oder über "Auto zurückholen")
+function Tycoon.parkCar(self: Tycoon)
+	self:removeCar()
+	local owned = self.data.owned
+	for _, id in Config.CarOrder do
+		if owned[id] then
+			local z = if owned.garage then Config.CarHome else Config.CarHomeOutside
+			local car = Car.build(id, self.player, self.cf * CFrame.new(Config.GarageX, 0, z) * CFrame.Angles(0, math.pi, 0))
+			car.root.Anchored = true
+			car.model.Parent = self.folder
+			self.car = car
+			return
+		end
+	end
+end
+
+function Tycoon.setMarker(self: Tycoon, position: Vector3?, text: string)
+	if self.marker then
+		self.marker:Destroy()
+		self.marker = nil
+	end
+	if position then
+		local marker = Building.marker(CFrame.new(position), text)
+		marker.Parent = self.folder
+		self.marker = marker
+	end
+end
+
+local function flatDistance(a: Vector3, b: Vector3): number
+	return ((a - b) * Vector3.new(1, 0, 1)).Magnitude
+end
+
+function Tycoon.stepRide(self: Tycoon, now: number)
+	local car = self.car
+	local humanoid = car and car.seat.Occupant
+	if not car or not humanoid or humanoid.Parent ~= self.player.Character then
+		return
+	end
+	local dropOff = self.cf * Vector3.new(Config.GarageX, 0, 24)
+	local stop = Config.stopPosition(self.rideSide)
+	local position = car.root.Position
+	if self.ridePhase == "wait" and now >= self.rideReady then
+		self.ridePhase = "pickup"
+		self:setMarker(stop, "👥 Gäste abholen")
+	elseif self.ridePhase == "pickup" and flatDistance(position, stop) < Config.RideRadius then
+		self.ridePhase = "deliver"
+		self:setMarker(dropOff, "🎰 Gäste absetzen")
+		self.hooks.notify("fahrt", "Gäste eingestiegen! Bring sie zu deinem Casino.")
+	elseif self.ridePhase == "deliver" and flatDistance(position, dropOff) < Config.RideRadius then
+		local reward = Economy.rideReward(self.data.owned, self:perMinute())
+		self.ridePhase = "wait"
+		self.rideReady = now + Config.RideCooldown
+		self.rideSide = -self.rideSide
+		self:setMarker(nil, "")
+		self.data.rides += 1
+		self:addCash(reward)
+		self.hooks.collected(dropOff + Vector3.new(0, 7, 0), reward)
+		self.hooks.notify("fahrt", `Gästefahrt geschafft: +{Format.money(reward)}`)
+	end
+end
+
+----------------------------------------------------------------------
+-- Aufträge und Tagesbonus
+
+function Tycoon.questProgress(self: Tycoon): (Config.Quest, number)
+	local data = self.data
+	local quest, endless = Economy.quest(data.quest)
+	local value = 0
+	if quest.kind == "item" then
+		value = if data.owned[quest.id :: string] then 1 else 0
+	elseif quest.kind == "stations" then
+		for _ in self.stations do
+			value += 1
+		end
+	elseif quest.kind == "level" then
+		for id in self.stations do
+			value = math.max(value, self:level(id))
+		end
+	else
+		value = (data :: any)[quest.kind]
+	end
+	if endless then
+		value -= data.questBase
+	end
+	return quest, math.clamp(value, 0, quest.target)
+end
+
+function Tycoon.stepQuest(self: Tycoon)
+	local data = self.data
+	local quest, value = self:questProgress()
+	if value >= quest.target then
+		local reward = self:questReward()
+		data.quest += 1
+		local nextQuest, endless = Economy.quest(data.quest)
+		data.questBase = if endless then (data :: any)[nextQuest.kind] else 0
+		self:addCash(reward)
+		self.hooks.notify("auftrag", `Auftrag geschafft: +{Format.money(reward)}`)
+		quest, value = self:questProgress()
+	end
+	local player = self.player
+	player:SetAttribute("Auftrag", quest.text)
+	player:SetAttribute("AuftragStand", value)
+	player:SetAttribute("AuftragZiel", quest.target)
+	player:SetAttribute("AuftragLohn", self:questReward())
+	player:SetAttribute("TagesTag", self:dailyDay())
+end
+
+function Tycoon.questReward(self: Tycoon): number
+	local quest, endless = Economy.quest(self.data.quest)
+	if endless then
+		return math.floor(math.max(quest.reward, self:perMinute() * Config.QuestLoopMinutes))
+	end
+	return quest.reward
+end
+
+-- Welcher Tag der Serie liegt bereit? 0 = heute schon abgeholt
+function Tycoon.dailyDay(self: Tycoon): number
+	local data = self.data
+	local today = math.floor(self.hooks.now() / 86400)
+	if data.quest <= 3 or data.dailyDay >= today then
+		return 0 -- neue Spieler erst einmal ankommen lassen
+	end
+	return if data.dailyDay == today - 1 then data.dailyStreak % #Config.Daily + 1 else 1
+end
+
+function Tycoon.claimDaily(self: Tycoon): boolean
+	local day = self:dailyDay()
+	if self.destroyed or day == 0 then
+		return false
+	end
+	self.data.dailyDay = math.floor(self.hooks.now() / 86400)
+	self.data.dailyStreak = day
+	local reward = Economy.dailyReward(day, self:perMinute())
+	self:addCash(reward)
+	self.player:SetAttribute("TagesTag", 0)
+	self.hooks.notify("tagesbonus", `Tagesbonus Tag {day}: +{Format.money(reward)}`)
 	return true
 end
 
@@ -399,32 +606,46 @@ local function seatPosition(station: Station, seat: number): Vector3
 	return station.cf * Vector3.new(offset.X, 0, -offset.Y)
 end
 
-local function freeSeat(self: Tycoon): (Station?, number)
+-- Am längsten ungenutztes Gerät mit freiem Platz, möglichst auf der Etage des Gastes
+local function freeSeat(self: Tycoon, preferredFloor: number?): (Station?, number)
 	local best: Station? = nil
 	local bestSeat = 0
+	local bestHere = false
 	for _, item in Config.Items do -- feste Reihenfolge statt Zufall
 		local station = self.stations[item.id]
-		if station and (not best or station.lastUsed < best.lastUsed) then
-			local cap = Economy.tillCap(station.id, self:level(station.id), self:factor())
+		if station then
+			local here = (item.floor or 1) == preferredFloor
+			local better = not best or (here and not bestHere) or (here == bestHere and station.lastUsed < best.lastUsed)
 			local seat = table.find(station.seats, false)
-			if seat and station.till < cap then
-				best, bestSeat = station, seat
+			if better and seat and station.till < Economy.tillCap(station.id, self:level(station.id), self:factor()) then
+				best, bestSeat, bestHere = station, seat, here
 			end
 		end
 	end
 	return best, bestSeat
 end
 
-local function walk(guest: Guest, points: { Vector3 }, face: Vector3, now: number)
+local function walk(guest: Guest, points: { Vector3 }, face: Vector3, sit: boolean, now: number)
 	table.insert(points, 1, guest.pos)
 	guest.untilTime = now + GuestPath.duration(points, Config.GuestSpeed)
 	guest.pos = points[#points]
-	guest.node:SetAttribute("Weg", GuestPath.encode(now, Config.GuestSpeed, face, points))
+	guest.node:SetAttribute("Weg", GuestPath.encode(now, Config.GuestSpeed, face, sit, points))
 end
 
 local function aisle(self: Tycoon, position: Vector3): Vector3
 	local localPos = self.cf:PointToObjectSpace(position)
 	return self.cf * Vector3.new(0, localPos.Y, localPos.Z)
+end
+
+-- Weg im Mittelgang von `from` bis auf Höhe von `to`, bei Bedarf mit dem Lift
+local function route(self: Tycoon, points: { Vector3 }, from: Vector3, to: Vector3)
+	local a, b = self.cf:PointToObjectSpace(from), self.cf:PointToObjectSpace(to)
+	table.insert(points, aisle(self, from))
+	if math.abs(a.Y - b.Y) > 1 then
+		table.insert(points, self.cf * Vector3.new(0, a.Y, Config.LiftZ))
+		table.insert(points, self.cf * Vector3.new(0, b.Y, Config.LiftZ))
+	end
+	table.insert(points, aisle(self, to))
 end
 
 local function sendTo(self: Tycoon, guest: Guest, station: Station, seat: number, now: number, fromOutside: boolean)
@@ -433,21 +654,20 @@ local function sendTo(self: Tycoon, guest: Guest, station: Station, seat: number
 	guest.station, guest.seat, guest.phase = station, seat, "walk"
 	local target = seatPosition(station, seat)
 	local points = {}
-	if fromOutside then
-		table.insert(points, self.cf * Vector3.new(0, 0.2, Config.SidewalkZ))
-	else
-		table.insert(points, aisle(self, guest.pos))
-	end
-	table.insert(points, aisle(self, target))
+	local from = if fromOutside then self.cf * Vector3.new(0, 0.2, Config.SidewalkZ) else guest.pos
+	route(self, points, from, target)
 	table.insert(points, target)
-	walk(guest, points, target + station.cf.LookVector * -5, now)
+	walk(guest, points, target + station.cf.LookVector * -5, station.info.sit, now)
 end
 
 local function sendHome(self: Tycoon, guest: Guest, now: number)
 	guest.phase = "leave"
 	local side = if self.guestCount % 2 == 0 then 1 else -1
 	local exit = self.cf * Vector3.new(side * 34, 0.2, Config.SidewalkZ)
-	walk(guest, { aisle(self, guest.pos), self.cf * Vector3.new(0, 0.2, Config.SidewalkZ), exit }, exit, now)
+	local points = {}
+	route(self, points, guest.pos, self.cf * Vector3.new(0, 0.2, Config.SidewalkZ))
+	table.insert(points, exit)
+	walk(guest, points, exit, false, now)
 end
 
 function Tycoon.spawnGuest(self: Tycoon, now: number): boolean
@@ -456,6 +676,7 @@ function Tycoon.spawnGuest(self: Tycoon, now: number): boolean
 		return false
 	end
 	self.guestCount += 1
+	self.data.guests += 1
 	local vip = self.data.owned.vip == true and self.guestCount % Config.VipEvery == 0
 	local node = Instance.new("Configuration")
 	node.Name = "Gast"
@@ -505,15 +726,19 @@ local function stepGuest(self: Tycoon, guest: Guest, now: number): boolean
 	-- Runde vorbei: fester Betrag in die Gerätekasse
 	local level, factor = self:level(station.id), self:factor()
 	local fee = Economy.fee(station.id, level, factor) * (if guest.vip then Config.VipFactor else 1)
+	if Economy.rush(now) then
+		fee *= Config.RushFactor
+	end
 	station.till = math.min(station.till + fee, Economy.tillCap(station.id, level, factor))
 	station.busy -= 1
 	station.seats[guest.seat] = false
 	self:refreshStation(station)
 	guest.stops -= 1
 	guest.station = nil
+	local floor = station.item.floor or 1
 	local nextStation, seat = nil, 0
 	if guest.stops > 0 then
-		nextStation, seat = freeSeat(self)
+		nextStation, seat = freeSeat(self, floor)
 	end
 	if nextStation then
 		sendTo(self, guest, nextStation, seat, now, false)
@@ -542,8 +767,9 @@ function Tycoon.step(self: Tycoon, now: number, ownerPosition: Vector3?)
 
 	if ownerPosition then
 		for _, station in self.stations do
-			local offset = (station.cf.Position - ownerPosition) * Vector3.new(1, 0, 1)
-			if offset.Magnitude <= Config.CollectRadius then
+			local offset = station.cf.Position - ownerPosition
+			local sameFloor = math.abs(offset.Y) < Config.FloorHeight / 2
+			if sameFloor and (offset * Vector3.new(1, 0, 1)).Magnitude <= Config.CollectRadius then
 				local amount = self:collect(station)
 				if amount > 0 then
 					self.hooks.collected(station.cf.Position + Vector3.new(0, 8, 0), amount)
@@ -556,9 +782,11 @@ function Tycoon.step(self: Tycoon, now: number, ownerPosition: Vector3?)
 		local amount = self:collectAll()
 		local desk = self.decor.cashier
 		if amount > 0 and desk then
-			self.hooks.collected(place(self, 15, -2.8).Position + Vector3.new(0, 8, 0), amount)
+			self.hooks.collected(self.cf * Vector3.new(13, 9, -2.6), amount)
 		end
 	end
+	self:stepRide(now)
+	self:stepQuest()
 end
 
 -- Stand zum Speichern: Geld in den Gerätekassen zählt mit
@@ -567,13 +795,12 @@ function Tycoon.snapshot(self: Tycoon): Data
 	for _, station in self.stations do
 		till += station.till
 	end
-	return {
-		cash = self.data.cash + till,
-		owned = table.clone(self.data.owned),
-		levels = table.clone(self.data.levels),
-		rebirths = self.data.rebirths,
-		lastSeen = self.hooks.now(),
-	}
+	local copy = table.clone(self.data)
+	copy.cash += till
+	copy.owned = table.clone(copy.owned)
+	copy.levels = table.clone(copy.levels)
+	copy.lastSeen = self.hooks.now()
+	return copy
 end
 
 function Tycoon.destroy(self: Tycoon)

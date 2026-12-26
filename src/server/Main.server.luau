@@ -7,8 +7,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Format = require(Shared.Format)
 local DataService = require(script.Parent.DataService)
-local Models = require(script.Parent.Models)
 local Tycoon = require(script.Parent.Tycoon)
+local World = require(script.Parent.World)
 
 local AUTOSAVE = 60
 local TICK = 0.25
@@ -24,6 +24,8 @@ end
 local notifyRemote = remote("Meldung")
 local collectedRemote = remote("Eingesammelt")
 local rebirthRemote = remote("Neueroeffnung")
+local dailyRemote = remote("Tagesbonus")
+local carRemote = remote("AutoHolen")
 remotes.Parent = ReplicatedStorage
 
 type Plot = { cf: CFrame, spawn: SpawnLocation, owner: Player? }
@@ -33,12 +35,12 @@ local plotXs = {}
 for i = 1, Config.PlotsPerSide do
 	plotXs[i] = (i - (Config.PlotsPerSide + 1) / 2) * Config.PlotSpacing
 end
-Models.world(plotXs).Parent = Workspace
+World.build(plotXs).Parent = Workspace
 local plots: { Plot } = {}
 for _, side in { -1, 1 } do
 	for _, x in plotXs do
 		local cf = CFrame.new(x, 0, side * Config.StreetOffset) * CFrame.Angles(0, if side == 1 then math.pi else 0, 0)
-		local base, spawnLocation = Models.plotBase(cf, #plots + 1)
+		local base, spawnLocation = World.plot(cf, #plots + 1)
 		base.Parent = Workspace
 		table.insert(plots, { cf = cf, spawn = spawnLocation })
 	end
@@ -161,6 +163,23 @@ rebirthRemote.OnServerEvent:Connect(function(player)
 	local session = sessions[player]
 	if session and session.casino then
 		session.casino:rebirth()
+	end
+end)
+
+dailyRemote.OnServerEvent:Connect(function(player)
+	local session = sessions[player]
+	if session and session.casino then
+		session.casino:claimDaily()
+	end
+end)
+
+local lastCarCall: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+carRemote.OnServerEvent:Connect(function(player)
+	local session = sessions[player]
+	local now = os.clock()
+	if session and session.casino and now - (lastCarCall[player] or -10) > 3 then
+		lastCarCall[player] = now
+		session.casino:parkCar()
 	end
 end)
 

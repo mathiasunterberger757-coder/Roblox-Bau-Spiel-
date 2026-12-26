@@ -7,7 +7,7 @@ local Config = env.shared("Config")
 local Economy = env.shared("Economy")
 local Format = env.shared("Format")
 local GuestPath = env.shared("GuestPath")
-local Models = env.server("Models")
+local World = env.server("World")
 local Tycoon = env.server("Tycoon")
 
 local passed, failed = 0, 0
@@ -72,24 +72,31 @@ test("Kaufkette: alles ist erreichbar, Vorgänger stehen davor", function()
 	eq(Economy.available({})[1].price, Config.StartCash)
 end)
 
-test("Nichts überlappt und alles steht im richtigen Saal", function()
-	local halls, taken = 1, {}
+test("Nichts überlappt, jede Etage wird vor ihren Geräten gekauft", function()
+	local floors, taken = 1, {}
 	for _, item in Config.Items do
-		if item.kind == "hall" then halls += 1 end
+		assert((item.floor or 1) <= floors, item.id .. " steht auf einer Etage, die es noch nicht gibt")
+		if item.kind == "floor" then
+			eq(item.floor or 1, floors, "Kaufplatte der nächsten Etage")
+			floors += 1
+		end
 		if item.kind == "station" then
-			assert(-item.z + 4 <= Economy.hallDepth(halls), item.id .. " steckt in der Rückwand")
+			assert(-item.z + 7 <= Config.RoomDepth, item.id .. " steckt in der Rückwand")
 			for _, other in taken do
-				assert(math.abs(other.x - item.x) > 8 or math.abs(other.z - item.z) >= 8, item.id .. " überlappt " .. other.id)
+				if other.floor == item.floor then
+					assert(math.abs(other.x - item.x) > 12 or math.abs(other.z - item.z) >= 8.5, item.id .. " überlappt " .. other.id)
+				end
 			end
 			table.insert(taken, item)
 		end
 	end
+	eq(floors, 4)
 end)
 
 test("Weg kodieren, dekodieren, ablaufen", function()
 	local points = { Vector3.new(0, 0, 0), Vector3.new(10, 0, 0), Vector3.new(10, 0, -20) }
-	local move = GuestPath.decode(GuestPath.encode(100, 10, Vector3.new(1, 2, 3), points))
-	eq(GuestPath.duration(points, 10), 3)
+	local move = GuestPath.decode(GuestPath.encode(100, 10, Vector3.new(1, 2, 3), true, points))
+	eq(GuestPath.duration(points, 10), 3); eq(move.sit, true)
 	local p, _, walking = GuestPath.sample(move, 102)
 	eq(p, Vector3.new(10, 0, -10)); eq(walking, true)
 	p, _, walking = GuestPath.sample(move, 200)
@@ -136,6 +143,7 @@ test("Gäste zahlen, Kasse läuft voll, Einsammeln leert sie", function()
 	local data = Tycoon.newData()
 	data.owned.slot1 = true
 	data.cash = 0
+	data.quest = 11 -- Aufträge sollen hier nichts auszahlen
 	local casino, _, log = newCasino(data)
 	local firstPay
 	for i = 0, 4000 do
@@ -143,11 +151,11 @@ test("Gäste zahlen, Kasse läuft voll, Einsammeln leert sie", function()
 		if not firstPay and casino.stations.slot1.till > 0 then firstPay = i * 0.25 end
 	end
 	assert(firstPay < 20, "erstes Geld erst nach " .. firstPay)
-	eq(casino.stations.slot1.till, 20 * Config.TillPlays)
+	eq(casino.stations.slot1.till, 25 * Config.TillPlays)
 	eq(casino.data.cash, 0)
 	casino:step(1001, casino.stations.slot1.cf.Position)
-	eq(casino.data.cash, 20 * Config.TillPlays)
-	eq(log.collected, 20 * Config.TillPlays)
+	eq(casino.data.cash, 25 * Config.TillPlays)
+	eq(log.collected, 25 * Config.TillPlays)
 end)
 
 test("Volles Casino: Plätze, Gäste und Geld bleiben eine Stunde lang stimmig", function()
@@ -182,11 +190,12 @@ test("Wege: Gäste laufen nur durch Tür und Gang", function()
 		for _, guest in casino.guests do
 			local move = GuestPath.decode(guest.node:GetAttribute("Weg"))
 			local p = casino.cf:PointToObjectSpace((GuestPath.sample(move, i * 0.25)))
-			if math.abs(p.Z) < 1.5 then assert(math.abs(p.X) < 5, "läuft durch die Fassade") end
+			if math.abs(p.Z) < 1.5 and math.abs(p.Y) < 8 then assert(math.abs(p.X) < 5, "läuft durch die Fassade") end
+			assert(p.Y >= 0 and p.Y <= 49, "Höhe " .. p.Y)
 			for _, s in casino.stations do
 				local d = s.cf:PointToObjectSpace(casino.cf * p)
-				local size = if s.item.station == "slot" then Vector3.new(2, 0, 1.5) else Vector3.new(7, 0, 4.5)
-				assert(math.abs(d.X) > size.X or math.abs(d.Z) > size.Z, "läuft durch " .. s.id)
+				local size = if s.info.name:find("automat") then Vector3.new(2, 0, 2) else Vector3.new(4.5, 0, 3.5)
+				assert(math.abs(d.Y) > 8 or math.abs(d.X) > size.X or math.abs(d.Z) > size.Z, "läuft durch " .. s.id)
 			end
 		end
 	end
@@ -207,17 +216,105 @@ test("Neueröffnung nur mit goldener Fassade und genug Geld", function()
 	for i = 0, 200 do casino:step(i * 0.25, nil) end
 	eq(casino:rebirth(), true)
 	eq(casino.data.cash, Config.StartCash); eq(casino.data.rebirths, 1)
-	eq(next(casino.data.owned), nil); eq(#casino.guests, 0)
+	eq(casino.data.owned.slot1, nil); eq(#casino.guests, 0)
+	assert(casino.data.owned.car3 and casino.data.owned.garage and casino.car, "Autos bleiben")
 	eq(casino:rebirth(), false)
 	eq(casino:buy("slot1"), true)
-	eq(Economy.fee("slot1", 1, casino:factor()), 30)
+	eq(Economy.fee("slot1", 1, casino:factor()), 38)
+end)
+
+test("Auto: bestes steht auf dem Parkplatz, Gästefahrt bringt Geld", function()
+	local data = Tycoon.newData()
+	data.owned.slot1, data.owned.car = true, true
+	local casino, player = newCasino(data)
+	eq(casino.car.model:GetAttribute("Tempo"), Config.Cars.car.speed)
+	eq(casino.car.root.Anchored, true)
+	data.owned.car2, data.owned.garage = true, true
+	casino:parkCar()
+	eq(casino.car.model:GetAttribute("Tempo"), Config.Cars.car2.speed)
+	local place = casino.cf:PointToObjectSpace(casino.car.root.CFrame.Position)
+	eq(math.round(place.X), Config.GarageX); eq(math.round(place.Z), Config.CarHome)
+	assert(casino.cf:VectorToObjectSpace(casino.car.root.CFrame.LookVector).Z > 0.9, "Auto schaut zur Straße")
+
+	player.Character = Instance.new("Model")
+	local driver = Instance.new("Humanoid")
+	driver.Parent = player.Character
+	local car = { model = casino.car.model, seat = { Occupant = nil }, root = { Position = Vector3.zero } }
+	casino.car = car
+	casino:step(100, nil)
+	eq(casino.marker, nil, "ohne Fahrer kein Auftrag")
+	car.seat.Occupant = driver
+	casino:step(101, nil)
+	assert(casino.marker)
+	car.root.Position = Config.stopPosition(1)
+	casino:step(102, nil)
+	eq(casino.data.rides, 0)
+	local before = casino.data.cash
+	car.root.Position = casino.cf * Vector3.new(Config.GarageX, 0, 24)
+	casino:step(103, nil)
+	eq(casino.data.rides, 1); eq(casino.data.cash, before + Config.RideBase * 2, "Lohn mit Garage")
+	casino:step(104, nil)
+	eq(casino.marker, nil, "erst nach der Pause die nächste Fahrt")
+	casino:step(104 + Config.RideCooldown, nil)
+	assert(casino.marker)
+end)
+
+test("Aufträge: Lohn einmal, danach endlos", function()
+	local casino = newCasino()
+	casino:buy("slot1")
+	casino:stepQuest()
+	eq(casino.data.quest, 2); eq(casino.data.cash, 60)
+	casino:stepQuest()
+	eq(casino.data.quest, 2)
+	local late = everything()
+	late.quest, late.guests = #Config.Quests, 5000
+	late.rebirths = 1
+	local rich = newCasino(late)
+	rich:stepQuest()
+	local quest, value = rich:questProgress()
+	eq(quest.kind, "guests"); eq(value, 0, "zählt ab jetzt")
+	late.guests += 300
+	rich:stepQuest()
+	eq(rich:questProgress().kind, "upgrades")
+end)
+
+test("Tagesbonus: einmal pro Tag, Serie wächst und reißt", function()
+	local data = Tycoon.newData()
+	local casino = newCasino(data)
+	local day = 20000
+	casino.hooks.now = function() return day * 86400 + 5 end
+	eq(casino:dailyDay(), 0, "nicht gleich beim ersten Start")
+	data.quest = 4
+	for i = 1, 8 do
+		eq(casino:dailyDay(), (i - 1) % 7 + 1)
+		eq(casino:claimDaily(), true); eq(casino:claimDaily(), false)
+		day += 1
+	end
+	day += 1
+	eq(casino:dailyDay(), 1, "Tag verpasst")
+end)
+
+test("Goldene Minute", function()
+	eq(Economy.rush(0), false); eq(Economy.rush(545), true); eq(Economy.rush(600), false)
+end)
+
+test("Lift: nur auf gebaute Etagen", function()
+	local data = everything()
+	data.owned.floor4 = nil
+	local casino, player = newCasino(data)
+	local target
+	player.Character = { PivotTo = function(_, cf) target = casino.cf:PointToObjectSpace(cf.Position) end }
+	casino:lift(player, 4)
+	eq(target, nil)
+	casino:lift(player, 3)
+	assert(target.Y > 32 and target.Y < 38 and target.Z > -44)
 end)
 
 test("Welt mit 10 Grundstücken lässt sich bauen", function()
 	eq(Config.PlotsPerSide * 2, 10)
 	assert(Config.PlotSpacing > 70, "Grundstücke berühren sich")
-	assert(Models.world({ -84, 0, 84 }))
-	local _, spawn = Models.plotBase(CFrame.new(), 1)
+	assert(World.build({ -84, 0, 84 }))
+	local _, spawn = World.plot(CFrame.new(), 1)
 	assert(spawn.CFrame.LookVector.Z < 0, "Blick zum Casino")
 end)
 

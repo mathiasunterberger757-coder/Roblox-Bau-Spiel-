@@ -18,6 +18,10 @@ for run = 0, 1 do
 		t += 0.5
 		casino:step(t, nil)
 		if t % 10 == 0 then casino:collectAll() end
+		if t % 240 == 0 and data.owned.car then -- alle vier Minuten eine Gästefahrt
+			data.rides += 1
+			casino:addCash(Economy.rideReward(data.owned, casino:perMinute()))
+		end
 		if t % 2 == 0 then
 			local pad = nil
 			for _, item in Economy.available(data.owned) do
