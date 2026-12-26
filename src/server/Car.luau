@@ -10,11 +10,11 @@ local Car = {}
 
 export type Car = { model: Model, root: Part, seat: VehicleSeat }
 
-type Look = { paint: Color3, trim: Color3, seat: Color3, spoiler: boolean, glow: Color3? }
+type Look = { paint: Color3, trim: Color3, seat: Color3, spoiler: boolean, modern: boolean, glow: Color3? }
 local LOOKS: { [string]: Look } = {
-	car = { paint = Color3.fromRGB(28, 82, 190), trim = Theme.black, seat = Color3.fromRGB(150, 96, 60), spoiler = false },
-	car2 = { paint = Color3.fromRGB(206, 28, 48), trim = Theme.black, seat = Theme.black, spoiler = true },
-	car3 = { paint = Theme.gold, trim = Theme.black, seat = Theme.white, spoiler = true, glow = Theme.pink },
+	car = { paint = Color3.fromRGB(28, 82, 190), trim = Theme.black, seat = Color3.fromRGB(150, 96, 60), spoiler = false, modern = false },
+	car2 = { paint = Color3.fromRGB(206, 28, 48), trim = Theme.black, seat = Theme.black, spoiler = true, modern = true },
+	car3 = { paint = Theme.gold, trim = Theme.black, seat = Theme.white, spoiler = true, modern = true, glow = Theme.pink },
 }
 
 local function seat(class: string, m: Model, cf: CFrame, color: Color3, name: string): Seat | VehicleSeat
@@ -29,7 +29,7 @@ local function seat(class: string, m: Model, cf: CFrame, color: Color3, name: st
 	return s
 end
 
--- Sportliche Limousine: lange Haube, Doppelgrill, runde Leuchtringe. Bewusst ohne Marke und Logo.
+-- Sportliche Limousine mit langer Haube und Doppelgrill, vorne klassisch oder modern. Bewusst ohne Marke und Logo.
 local function body(m: Model, cf: CFrame, look: Look)
 	local paint = Kit.with(Kit.Metal, { Reflectance = 0.18 })
 	local glass = { Material = Enum.Material.Glass, Color = Color3.fromRGB(40, 52, 70), Transparency = 0.45, Reflectance = 0.15 }
@@ -90,30 +90,43 @@ local function body(m: Model, cf: CFrame, look: Look)
 				end
 			end
 		end
-		-- Doppelgrill mit senkrechten Streben
-		Kit.box(m, at(side * 0.72, 2.2, -7.5), Vector3.new(1.3, 1.15, 0.16), Theme.silver, Kit.Metal)
-		Kit.box(m, at(side * 0.72, 2.2, -7.56), Vector3.new(1.08, 0.94, 0.16), Theme.black)
-		for i = -2, 2 do
-			Kit.box(m, at(side * 0.72 + i * 0.2, 2.2, -7.64), Vector3.new(0.05, 0.92, 0.06), Theme.silver, Kit.Metal)
-		end
-		-- Scheinwerfer: je zwei Leuchtringe
-		Kit.box(m, at(side * 2.12, 2.42, -7.28) * CFrame.Angles(0, side * -0.32, 0), Vector3.new(1.4, 0.66, 0.4), Theme.black)
-		for i, offset in { 1.82, 2.4 } do
-			local ring = at(side * offset, 2.42, -7.56 + (i - 1) * 0.19) * CFrame.Angles(0, side * -0.32, 0)
-			local front = Kit.disc(m, ring, 0.06, 0.56, Theme.white, Kit.Neon)
-			Kit.disc(m, ring * CFrame.new(0, 0, -0.04), 0.06, 0.38, Theme.black)
-			Kit.disc(m, ring * CFrame.new(0, 0, -0.08), 0.06, 0.2, Theme.white, Kit.Neon)
-			if i == 1 then
-				local lamp = Kit.box(m, at(side * offset, 2.42, -7.7), Vector3.new(0.1, 0.1, 0.1), Theme.white, { Transparency = 1 })
-				local light = Instance.new("SpotLight")
-				light.Face = Enum.NormalId.Front
-				light.Color = Theme.lamp
-				light.Range = 45
-				light.Angle = 55
-				light.Brightness = 1.4
-				light.Parent = lamp
-			else
-				front.Name = "Leuchtring"
+		local lamp = Kit.box(m, at(side * 1.82, 2.42, -7.7), Vector3.new(0.1, 0.1, 0.1), Theme.white, { Transparency = 1 })
+		local light = Instance.new("SpotLight")
+		light.Face = Enum.NormalId.Front
+		light.Color = Theme.lamp
+		light.Range = 45
+		light.Angle = 55
+		light.Brightness = 1.4
+		light.Parent = lamp
+		if look.modern then
+			-- breiter dunkler Doppelgrill mit Querstreben, schmale Scheinwerfer mit Leuchtband
+			Kit.rounded(m, at(side * 0.86, 1.95, -7.48), Vector3.new(1.6, 1.25, 0.24), 0.1, Color3.fromRGB(52, 54, 62), Kit.Metal)
+			Kit.box(m, at(side * 0.86, 1.95, -7.58), Vector3.new(1.4, 1.05, 0.12), Theme.black)
+			for i = -2, 2 do
+				Kit.box(m, at(side * 0.86, 1.95 + i * 0.2, -7.65), Vector3.new(1.38, 0.06, 0.06), Color3.fromRGB(84, 88, 98), Kit.Metal)
+			end
+			local face = at(side * 2.25, 2.5, -7.26) * CFrame.Angles(0, side * -0.42, side * 0.12)
+			Kit.box(m, face, Vector3.new(1.4, 0.46, 0.4), Theme.black)
+			Kit.box(m, face * CFrame.new(0, -0.17, -0.2), Vector3.new(1.3, 0.09, 0.06), Theme.white, Kit.Neon)
+			for _, along in { -0.32, 0.32 } do
+				Kit.box(m, face * CFrame.new(along + 0.18, 0.02, -0.2) * CFrame.Angles(0, 0, -0.5), Vector3.new(0.08, 0.34, 0.06), Theme.white, Kit.Neon)
+			end
+			Kit.box(m, at(side * 2.35, 1.6, -7.2) * CFrame.Angles(0, side * -0.42, 0), Vector3.new(0.9, 0.6, 0.3), Theme.black) -- Lufteinlass
+			Kit.box(m, at(side * 2.95, 0.95, 0), Vector3.new(0.5, 0.12, 7), look.trim) -- Schwellerkante
+		else
+			-- klassischer Doppelgrill mit senkrechten Streben, je zwei runde Leuchtringe
+			Kit.box(m, at(side * 0.72, 2.2, -7.5), Vector3.new(1.3, 1.15, 0.16), Theme.silver, Kit.Metal)
+			Kit.box(m, at(side * 0.72, 2.2, -7.56), Vector3.new(1.08, 0.94, 0.16), Theme.black)
+			for i = -2, 2 do
+				Kit.box(m, at(side * 0.72 + i * 0.2, 2.2, -7.64), Vector3.new(0.05, 0.92, 0.06), Theme.silver, Kit.Metal)
+			end
+			local turn = CFrame.Angles(0, side * -0.32, 0)
+			Kit.box(m, at(side * 2.12, 2.42, -7.28) * turn, Vector3.new(1.4, 0.66, 0.4), Theme.black)
+			for i, offset in { 1.82, 2.4 } do
+				local ring = at(side * offset, 2.42, -7.56 + (i - 1) * 0.19) * turn
+				Kit.disc(m, ring, 0.06, 0.56, Theme.white, Kit.Neon)
+				Kit.disc(m, ring * CFrame.new(0, 0, -0.04), 0.06, 0.38, Theme.black)
+				Kit.disc(m, ring * CFrame.new(0, 0, -0.08), 0.06, 0.2, Theme.white, Kit.Neon)
 			end
 		end
 		-- L-förmige Rückleuchten, Doppelauspuff
