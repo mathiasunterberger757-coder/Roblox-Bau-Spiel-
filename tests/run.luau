@@ -279,6 +279,16 @@ test("Neueröffnung nur mit goldener Fassade und genug Geld", function()
 	eq(Economy.fee("arcade1", 1, arcade:factor()), 38)
 end)
 
+test("Autosperre vor jeder Tür hält nur die Autogruppe auf", function()
+	local arcade = newArcade(everything())
+	local gate = arcade.building:FindFirstChild("Autosperre")
+	eq(gate.CollisionGroup, "Autosperre"); eq(gate.CanCollide, true)
+	assert(gate.Size.X >= 14 and gate.Size.Y >= 10, "deckt die Tür ab")
+	eq(arcade.car.root.CollisionGroup, "Autos")
+	local place = arcade.cf:PointToObjectSpace(gate.Position)
+	assert(place.Z - gate.Size.Z / 2 >= 0 and place.Z < 5 and math.abs(place.X) < 0.1)
+end)
+
 test("Auto: bestes steht auf dem Parkplatz, Gästefahrt bringt Geld", function()
 	local data = Tycoon.newData()
 	data.owned.arcade1, data.owned.car = true, true

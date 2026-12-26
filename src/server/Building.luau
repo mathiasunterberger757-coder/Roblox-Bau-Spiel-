@@ -411,7 +411,7 @@ end
 function Building.registerSign(m: Model, cf: CFrame): TextLabel
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Kasse"
-	gui.Size = UDim2.fromScale(9, 3.6)
+	gui.Size = UDim2.fromScale(7.5, 3)
 	gui.MaxDistance = 110
 	gui.LightInfluence = 0
 	local card = Kit.frame(gui, Color3.new(1, 1, 1), UDim2.fromScale(0.02, 0.02), UDim2.fromScale(0.96, 0.96), 0.16)
@@ -422,7 +422,7 @@ function Building.registerSign(m: Model, cf: CFrame): TextLabel
 	local amount = Kit.label(card, "0 $", Theme.goldLight, UDim2.fromScale(0.26, 0.08), UDim2.fromScale(0.7, 0.56))
 	Kit.stroke(amount, Theme.night, 2)
 	Kit.label(card, "Hier Geld abholen", Theme.green, UDim2.fromScale(0.08, 0.68), UDim2.fromScale(0.84, 0.24))
-	gui.Parent = signAnchor(m, cf * CFrame.new(0, 0, -2), 10.2)
+	gui.Parent = signAnchor(m, cf * CFrame.new(0, 0, -2), 12.4) -- hoch genug, damit es an der Kasse nicht die Sicht verdeckt
 	return amount
 end
 

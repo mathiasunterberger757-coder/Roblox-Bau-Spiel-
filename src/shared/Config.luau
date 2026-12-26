@@ -158,7 +158,7 @@ Config.Items = {
 	{ id = "arcade2", icon = GAME, name = "Turbo Rallye", kind = "station", station = "arcade", price = 100, requires = "arcade1", x = 25, z = -9 },
 	{ id = "bench", icon = "🛋️", name = "Sitzbank", kind = "decor", small = true, price = 40, requires = "arcade2", x = -16, z = -22.5, padX = -10.5, padZ = -22.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
 	{ id = "water", icon = "💧", name = "Wasserspender", kind = "decor", small = true, price = 45, requires = "arcade2", x = 17, z = -31.5, padX = 12, padZ = -31.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
-	{ id = "balloons", icon = "🎈", name = "Luftballons", kind = "decor", small = true, price = 50, requires = "arcade2", x = 10, z = 2.6, padX = 10, padZ = 6.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "balloons", icon = "🎈", name = "Luftballons", kind = "decor", small = true, price = 50, requires = "arcade2", x = -10, z = 2.6, padX = -10, padZ = 6.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
 	{ id = "beanbag", icon = "🟣", name = "Sitzsäcke", kind = "decor", small = true, price = 60, requires = "arcade2", x = -15, z = -31.5, padX = -9.5, padZ = -31.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
 	{ id = "sign", icon = "🪧", name = "Aufsteller", kind = "decor", small = true, price = 70, requires = "arcade2", x = 9, z = 28, padX = 9, padZ = 24, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
 	{ id = "tubs", icon = "🌷", name = "Blumenkübel", kind = "decor", small = true, price = 80, requires = "arcade2", x = -27, z = 4, padX = -27, padZ = 8.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
