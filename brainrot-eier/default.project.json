@@ -1,0 +1,31 @@
+{
+  "name": "BrueteEinBrainrot",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
+    "ReplicatedFirst": { "First": { "$path": "src/first" } },
+    "ServerScriptService": { "Server": { "$path": "src/server" } },
+    "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "src/client" } } },
+    "Workspace": { "$properties": { "StreamingEnabled": false } },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 13.2,
+        "GeographicLatitude": 24,
+        "Brightness": 2.4,
+        "ExposureCompensation": 0.1,
+        "Ambient": [0.55, 0.53, 0.62],
+        "OutdoorAmbient": [0.62, 0.6, 0.7],
+        "EnvironmentDiffuseScale": 0.7,
+        "EnvironmentSpecularScale": 0.8,
+        "GlobalShadows": true,
+        "ShadowSoftness": 0.25
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": { "Density": 0.22, "Offset": 0.2, "Color": [0.78, 0.9, 1], "Decay": [0.6, 0.75, 1], "Glare": 0.1, "Haze": 1 }
+      },
+      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.35, "Size": 20, "Threshold": 1.8 } },
+      "Farben": { "$className": "ColorCorrectionEffect", "$properties": { "Contrast": 0.06, "Saturation": 0.16 } }
+    }
+  }
+}
