@@ -6,6 +6,8 @@ Bis zu 10 Spieler bauen nebeneinander an einer Straße.
 
 ## Starten
 
+Die fertige Spieldatei liegt in `spiel/CasinoTycoon.rbxl`. Selbst bauen:
+
 `rojo build -o build/CasinoTycoon.rbxl`, die Datei in Roblox Studio öffnen und F5 drücken.
 Karte und Casinos entstehen erst beim Start, vorher ist die Welt leer.
 
