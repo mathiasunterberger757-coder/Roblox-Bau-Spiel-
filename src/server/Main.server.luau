@@ -1,4 +1,5 @@
 --!strict
+local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -12,6 +13,12 @@ local World = require(script.Parent.World)
 
 local AUTOSAVE = 60
 local TICK = 0.25
+
+-- Unsichtbare Sperren vor den Türen halten nur Autos auf, Spieler laufen hindurch
+PhysicsService:RegisterCollisionGroup("Autos")
+PhysicsService:RegisterCollisionGroup("Autosperre")
+PhysicsService:CollisionGroupSetCollidable("Autosperre", "Default", false)
+PhysicsService:CollisionGroupSetCollidable("Autosperre", "Autos", true)
 
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
@@ -114,8 +121,8 @@ local function onPlayer(player: Player)
 		notify = function(kind, text)
 			notifyRemote:FireClient(player, kind, text)
 		end,
-		collected = function(position, amount)
-			collectedRemote:FireClient(player, position, amount)
+		collected = function(position, amount, register)
+			collectedRemote:FireClient(player, position, amount, register)
 		end,
 		now = os.time,
 	})

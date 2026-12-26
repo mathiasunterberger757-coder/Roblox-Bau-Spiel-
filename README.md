@@ -34,10 +34,10 @@ Der Fragebogen zur Altersfreigabe verlangt, dass **keine Glücksspiel-Bilder** v
 - `src/shared/Economy.luau`: Rechenlogik
 - `src/shared/Figure.luau`, `Theme.luau`: Figuren und Farben
 - `src/server/Tycoon.luau`: eine Spielhalle mit Käufen, Gästen, Aufträgen, Fahrten
-- `src/server/World.luau`, `Building.luau`, `Stations.luau`, `Decor.luau`, `Car.luau`: alle Modelle, gebaut mit `Kit.luau`
+- `src/server/World.luau`, `Building.luau`, `Stations.luau`, `Decor.luau`, `SmallDecor.luau` (Kleinigkeiten für den Anfang), `Car.luau`: alle Modelle, gebaut mit `Kit.luau`
 - `src/server/DataService.luau`: Speichern
 - `src/first`: Ladebildschirm
-- `src/client`: Anzeige, Gästefiguren, Animationen, Autosteuerung
+- `src/client`: Anzeige, Musik und Kassensound (`Music.luau`, nur Aufnahmen offizieller Partner aus dem Creator Store), Gästefiguren, Animationen, Autosteuerung
 
 ## Tests
 

@@ -48,6 +48,7 @@ env.workspace = roblox.Instance.new("Folder")
 env.services = {
 	ReplicatedStorage = { Shared = {} },
 	DataStoreService = {},
+	PhysicsService = { RegisterCollisionGroup = function() end, CollisionGroupSetCollidable = function() end },
 	HttpService = {
 		n = 0,
 		GenerateGUID = function(self)

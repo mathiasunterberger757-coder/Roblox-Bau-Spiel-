@@ -27,6 +27,7 @@ export type Item = {
 	guestFactor: number?, -- < 1: Gäste kommen schneller
 	incomeBonus: number?, -- 0.1 = +10 % Einnahmen
 	hint: string?,
+	small: boolean?, -- günstige Kleinigkeit mit kleiner Kaufplatte
 	keep: boolean?, -- bleibt bei einer Neueröffnung erhalten
 }
 
@@ -40,7 +41,8 @@ export type Quest = {
 
 local Config = {}
 
-Config.StartCash = 50
+Config.StartCash = 100 -- erster Automat und gleich danach die ersten Kleinigkeiten
+Config.SmallBonus = 0.02 -- jede Kleinigkeit bringt +2 % Einnahmen
 Config.MaxLevel = 10
 
 Config.HallWidth = 60
@@ -54,7 +56,8 @@ Config.GuestBaseInterval = 4
 Config.GuestStops = 3 -- so viele Geräte besucht ein Gast
 Config.TillPlays = 15 -- so viele Runden pro Platz passen in eine Gerätekasse
 Config.CollectRadius = 10
-Config.CashierInterval = 4
+Config.RegisterSpot = Vector3.new(13, 0.2, -7.4) -- Leuchtkreis vor der Kasse, hier holt man das Geld ab
+Config.RegisterRadius = 4.5
 
 Config.VipEvery = 6 -- jeder sechste Gast ist VIP, sobald der VIP-Eingang steht
 Config.VipFactor = 3
@@ -145,14 +148,34 @@ local GAME, CROWN, UP, STAR = "🕹️", "👑", "🏢", "⭐"
 
 -- Reihenfolge = empfohlene Kaufreihenfolge
 Config.Items = {
-	-- Etage 1: Videospiele
+	-- Etage 1: Videospiele, dazwischen viele günstige Kleinigkeiten
 	{ id = "arcade1", icon = GAME, name = "Sternenjäger", kind = "station", station = "arcade", price = 50, x = -25, z = -9 },
+	{ id = "trash", icon = "🗑️", name = "Mülleimer", kind = "decor", small = true, price = 10, requires = "arcade1", x = -8, z = -2.6, padX = -8, padZ = -6, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "mat", icon = "🚪", name = "Fußmatte", kind = "decor", small = true, price = 15, requires = "arcade1", x = 0, z = 4, padX = 0, padZ = 4, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "plant", icon = "🪴", name = "Topfpflanze", kind = "decor", small = true, price = 20, requires = "arcade1", x = -17, z = -13.5, padX = -12, padZ = -13.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "lamp", icon = "💡", name = "Stehlampe", kind = "decor", small = true, price = 25, requires = "arcade1", x = 17, z = -13.5, padX = 12, padZ = -13.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "rug", icon = "⭐", name = "Sternteppich", kind = "decor", small = true, price = 30, requires = "arcade1", x = 12, z = -22.5, padX = 12, padZ = -22.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
 	{ id = "arcade2", icon = GAME, name = "Turbo Rallye", kind = "station", station = "arcade", price = 100, requires = "arcade1", x = 25, z = -9 },
+	{ id = "bench", icon = "🛋️", name = "Sitzbank", kind = "decor", small = true, price = 40, requires = "arcade2", x = -16, z = -22.5, padX = -10.5, padZ = -22.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "water", icon = "💧", name = "Wasserspender", kind = "decor", small = true, price = 45, requires = "arcade2", x = 17, z = -31.5, padX = 12, padZ = -31.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "balloons", icon = "🎈", name = "Luftballons", kind = "decor", small = true, price = 50, requires = "arcade2", x = 10, z = 2.6, padX = 10, padZ = 6.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "beanbag", icon = "🟣", name = "Sitzsäcke", kind = "decor", small = true, price = 60, requires = "arcade2", x = -15, z = -31.5, padX = -9.5, padZ = -31.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "sign", icon = "🪧", name = "Aufsteller", kind = "decor", small = true, price = 70, requires = "arcade2", x = 9, z = 28, padX = 9, padZ = 24, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "tubs", icon = "🌷", name = "Blumenkübel", kind = "decor", small = true, price = 80, requires = "arcade2", x = -27, z = 4, padX = -27, padZ = 8.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
 	{ id = "arcade3", icon = GAME, name = "Monster Mix", kind = "station", station = "arcade", price = 250, requires = "arcade2", x = -25, z = -18 },
+	{ id = "lights", icon = "✨", name = "Lichterkette", kind = "decor", small = true, price = 90, requires = "arcade3", x = 0, z = -22, padX = 9.5, padZ = -40.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "comics", icon = "📚", name = "Comicregal", kind = "decor", small = true, price = 100, requires = "arcade3", x = -28, z = -13.5, padX = -22.5, padZ = -13.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "drinks", icon = "🥤", name = "Getränkeautomat", kind = "decor", small = true, price = 120, requires = "arcade3", x = -28, z = -22.5, padX = -22.5, padZ = -22.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "flags", icon = "🚩", name = "Fahnen", kind = "decor", small = true, price = 140, requires = "arcade3", x = 29, z = 4, padX = 29, padZ = 8.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
 	{ id = "billboard", icon = "📣", name = "Werbetafel", kind = "decor", price = 400, requires = "arcade3", x = 26, z = 23, padX = 14, padZ = 22, guestFactor = 0.75, hint = "Mehr Gäste" },
 	{ id = "arcade4", icon = GAME, name = "Dino Sprung", kind = "station", station = "arcade", price = 600, requires = "arcade3", x = 25, z = -18 },
+	{ id = "tv", icon = "📺", name = "Retro-Fernseher", kind = "decor", small = true, price = 160, requires = "arcade4", x = 28, z = -31.5, padX = 22.5, padZ = -31.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "speaker", icon = "🔊", name = "Lautsprecher", kind = "decor", small = true, price = 180, requires = "arcade4", x = 28, z = -13.5, padX = 22.5, padZ = -13.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "trophies", icon = "🏆", name = "Pokalregal", kind = "decor", small = true, price = 200, requires = "arcade4", x = -28, z = -31.5, padX = -22.5, padZ = -31.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "pixel", icon = "👾", name = "Pixel-Figur", kind = "decor", small = true, price = 220, requires = "arcade4", x = 27.5, z = -22.5, padX = 22, padZ = -22.5, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
+	{ id = "bikes", icon = "🚲", name = "Fahrradständer", kind = "decor", small = true, price = 250, requires = "arcade4", x = -32, z = 16, padX = -28, padZ = 16, incomeBonus = Config.SmallBonus, hint = "+2 % Einnahmen" },
 	{ id = "arcade5", icon = GAME, name = "Block Party", kind = "station", station = "arcade", price = 800, requires = "arcade4", x = -25, z = -27 },
-	{ id = "cashier", icon = "💵", name = "Kassierer", kind = "decor", price = 1000, requires = "arcade4", x = 13, z = -2.6, padX = 11, padZ = -8, hint = "Sammelt automatisch ein" },
+	{ id = "cashier", icon = "💵", name = "Kassierer", kind = "decor", price = 1000, requires = "arcade4", x = 13, z = -2.6, padX = 13, padZ = -7.4, hint = "Alles Geld an einer Kasse" },
 	{ id = "arcade6", icon = GAME, name = "Ninja Lauf", kind = "station", station = "arcade", price = 1300, requires = "arcade5", x = 25, z = -27 },
 	{ id = "arcade7", icon = GAME, name = "Tiefsee", kind = "station", station = "arcade", price = 1600, requires = "arcade6", x = -25, z = -36 },
 	{ id = "arcade8", icon = GAME, name = "Robo Boxen", kind = "station", station = "arcade", price = 2000, requires = "arcade7", x = 25, z = -36 },

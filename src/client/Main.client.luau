@@ -8,6 +8,7 @@ local Cars = require(script.Parent:WaitForChild("Cars"))
 local Guests = require(script.Parent:WaitForChild("Guests"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local Machines = require(script.Parent:WaitForChild("Machines"))
+local Music = require(script.Parent:WaitForChild("Music"))
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -19,6 +20,7 @@ Hud.start(
 );
 (remotes:WaitForChild("Meldung") :: RemoteEvent).OnClientEvent:Connect(Hud.toast);
 (remotes:WaitForChild("Eingesammelt") :: RemoteEvent).OnClientEvent:Connect(Hud.collected)
+Music.start()
 Guests.start()
 Machines.start()
 
@@ -135,6 +137,15 @@ RunService.RenderStepped:Connect(function(dt)
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local plate = goal and goal:FindFirstChild("Platte") :: BasePart?
 		local affordable = goal ~= nil and cash >= goal:GetAttribute("Kosten") :: number
+		if goal and not affordable then -- genug Geld liegt schon an der Kasse: Spur dorthin
+			local waiting = player:GetAttribute("Kasse") :: number? or 0
+			local arcade = ownFolder()
+			local desk = arcade and arcade:FindFirstChild("cashier")
+			local spot = desk and desk:FindFirstChild("Abholkreis") :: BasePart?
+			if spot and cash + waiting >= goal:GetAttribute("Kosten") :: number then
+				plate, affordable = spot, true
+			end
+		end
 		if Cars.driving() then -- im Auto zeigt die Spur zum Fahrziel
 			local arcade = ownFolder()
 			local marker = arcade and arcade:FindFirstChild("Fahrziel")

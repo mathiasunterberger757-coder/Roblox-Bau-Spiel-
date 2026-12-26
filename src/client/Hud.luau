@@ -5,6 +5,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Cars = require(script.Parent:WaitForChild("Cars"))
+local Music = require(script.Parent:WaitForChild("Music"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Economy = require(Shared.Economy)
@@ -42,6 +43,8 @@ local dailyPanel: Frame
 local dailyButton: TextButton
 local dailyTiles: { { face: Frame, amount: TextLabel, check: TextLabel, edge: UIStroke } } = {}
 local dailyClosed = 0 -- Tag, den der Spieler schon weggeklickt oder abgeholt hat
+local registerHolder: Frame
+local registerLabel: TextLabel
 local rushHolder: Frame
 local rushLabel: TextLabel
 
@@ -149,18 +152,6 @@ local function button(parent: Instance, size: UDim2, position: UDim2, from: Colo
 		TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1 }):Play()
 	end)
 	return b
-end
-
-local function sound(pitch: number)
-	local s = Instance.new("Sound")
-	s.SoundId = "rbxasset://sounds/electronicpingshort.wav" -- liegt jedem Roblox-Client bei
-	s.Volume = 0.3
-	s.PlaybackSpeed = pitch
-	s.Parent = gui
-	s.Ended:Connect(function()
-		s:Destroy()
-	end)
-	s:Play()
 end
 
 ----------------------------------------------------------------------
@@ -301,7 +292,6 @@ function Hud.toast(kind: string, text: string)
 	scale.Scale = 0.6
 	scale.Parent = toast
 	TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-	sound(if isError then 0.6 else 1.4)
 	task.delay(if #text > 40 then 6 else 2.6, function()
 		local tween = TweenService:Create(scale, TweenInfo.new(0.2), { Scale = 0 })
 		tween.Completed:Connect(function()
@@ -338,8 +328,8 @@ function Hud.confetti()
 	end)
 end
 
--- "+120 $" steigt über dem Gerät auf
-function Hud.collected(position: Vector3, amount: number)
+-- "+120 $" steigt auf. Geklingelt wird nur beim Abholen an der Kasse.
+function Hud.collected(position: Vector3, amount: number, register: boolean?)
 	local anchor = Instance.new("Part")
 	anchor.Anchored = true
 	anchor.CanCollide = false
@@ -365,7 +355,9 @@ function Hud.collected(position: Vector3, amount: number)
 	text.Text = "+" .. Format.money(amount)
 	text.Parent = board
 	anchor.Parent = Workspace
-	sound(1.8)
+	if register then
+		Music.cash()
+	end
 	TweenService:Create(board, TweenInfo.new(1.1, Enum.EasingStyle.Quad), { StudsOffsetWorldSpace = Vector3.new(0, 4, 0) }):Play()
 	local fade = TweenService:Create(text, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 })
 	fade.Completed:Connect(function()
@@ -458,6 +450,20 @@ function Hud.start(rebirthRemote: RemoteEvent, dailyRemote: RemoteEvent, carRemo
 	dailyButton.Visible = false
 	dailyButton.Activated:Connect(function()
 		dailyClosed = 0
+	end)
+
+	-- was an der Kasse wartet, direkt neben der Geldkarte
+	registerHolder = panel(left, UDim2.fromOffset(196, 44), UDim2.fromOffset(312, 68))
+	registerLabel = label(registerHolder, UDim2.new(1, -20, 1, 0), UDim2.fromOffset(12, 0), Theme.goldLight, 18)
+	registerHolder.Visible = false
+
+	-- Musik an und aus
+	local musicButton = button(gui, UDim2.fromOffset(46, 46), UDim2.new(1, -16, 1, -16), Theme.cyan, Color3.fromRGB(40, 140, 230), "🎵")
+	musicButton.AnchorPoint = Vector2.new(1, 1)
+	musicButton.TextSize = 24
+	musicButton.Activated:Connect(function()
+		local on = Music.toggle()
+		musicButton.Text = if on then "🎵" else "🔇"
 	end)
 
 	-- Goldene Minute
@@ -556,6 +562,9 @@ function Hud.update(dt: number, goalPad: Instance?)
 	rateLabel.Text = `▲ {Format.money(player:GetAttribute("ProMinute") :: number? or 0)} pro Minute`
 	local guests = player:GetAttribute("Gaeste") :: number? or 0
 	guestLabel.Text = `👥 {guests}`
+	local waiting = player:GetAttribute("Kasse") :: number?
+	registerHolder.Visible = waiting ~= nil
+	registerLabel.Text = `💰 Kasse: {Format.money(waiting or 0)}`
 	local floors = player:GetAttribute("Etagen") :: number? or 1
 	floorLabel.Text = `🏢 {floors} / 4`
 
@@ -604,7 +613,7 @@ function Hud.update(dt: number, goalPad: Instance?)
 	goalIcon.Text = icon
 	goalLabel.Text = title
 	if price then
-		goalTitle.Text = if cash >= price then "JETZT KAUFEN!" else `NÄCHSTES ZIEL: {Format.money(price)}`
+		goalTitle.Text = if cash >= price then "JETZT KAUFEN!" elseif cash + (waiting or 0) >= price then "HOL DEIN GELD AN DER KASSE!" else `NÄCHSTES ZIEL: {Format.money(price)}`
 		goalBar.Size = UDim2.fromScale(math.clamp(cash / price, 0.04, 1), 1)
 	else
 		goalTitle.Text = "EINEN MOMENT"

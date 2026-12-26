@@ -32,10 +32,10 @@ local function newArcade(data, cf)
 	nextId += 1
 	local player = { UserId = nextId, DisplayName = "Test", attributes = {}, Character = nil }
 	function player:SetAttribute(name, value) self.attributes[name] = value end
-	local log = { notes = {}, collected = 0 }
+	local log = { notes = {}, collected = 0, registers = 0 }
 	local arcade = Tycoon.new(player, cf or CFrame.new(84, 0, 48) * CFrame.Angles(0, math.pi, 0), data or Tycoon.newData(), {
 		notify = function(kind, text) table.insert(log.notes, { kind, text }) end,
-		collected = function(_, amount) log.collected += amount end,
+		collected = function(_, amount, register) log.collected += amount; if register then log.registers += 1 end end,
 		now = function() return 1000 end,
 	})
 	return arcade, player, log
@@ -69,7 +69,7 @@ test("Kaufkette: alles ist erreichbar, Vorgänger stehen davor", function()
 	end
 	eq(#Economy.available(owned), 0)
 	eq(#Economy.available({}), 1, "Start nur mit einem Automaten")
-	eq(Economy.available({})[1].price, Config.StartCash)
+	assert(Economy.available({})[1].price <= Config.StartCash)
 end)
 
 test("Nichts überlappt, jede Etage wird vor ihren Geräten gekauft", function()
@@ -108,7 +108,7 @@ test("Kaufen zieht Geld ab, baut auf und lehnt Unerlaubtes ab", function()
 	eq(arcade:buy("arcade2"), false, "Vorgänger fehlt")
 	eq(arcade:buy("quatsch"), false)
 	eq(arcade:buy("arcade1"), true)
-	eq(arcade.data.cash, 0)
+	eq(arcade.data.cash, 50)
 	eq(arcade:buy("arcade1"), false, "doppelt")
 	eq(arcade:buy("arcade2"), false, "kein Geld")
 	assert(arcade.stations.arcade1)
@@ -219,12 +219,50 @@ test("Wege: Gäste laufen nur durch Tür und Gang", function()
 	end
 end)
 
-test("Kassierer sammelt allein ein", function()
+test("Kasse: Geld wartet dort, bis der Besitzer es abholt, einmal pro Besuch", function()
 	local data = Tycoon.newData()
-	data.owned.arcade1, data.owned.cashier, data.cash = true, true, 0
+	data.owned.arcade1, data.owned.cashier, data.cash, data.quest = true, true, 0, 11
+	local arcade, player, log = newArcade(data)
+	local machine = arcade.stations.arcade1.cf.Position
+	for i = 0, 400 do arcade:step(i * 0.25, machine) end
+	eq(arcade.data.cash, 0, "nichts kommt von allein"); eq(log.collected, 0)
+	local waiting = arcade.register
+	assert(waiting > 0); eq(player.attributes.Kasse, waiting); eq(arcade.stations.arcade1.till, 0)
+	eq(arcade:snapshot().cash, waiting, "wird mitgespeichert")
+	local spot = arcade.cf * Config.RegisterSpot + Vector3.new(0, 3, 0)
+	arcade:step(100.25, spot)
+	eq(arcade.data.cash, waiting); eq(log.registers, 1)
+	for i = 402, 800 do arcade:step(i * 0.25, spot) end
+	eq(arcade.data.cash, waiting, "stehen bleiben bringt nichts"); assert(arcade.register > 0)
+	arcade:step(201, nil)
+	arcade:step(201.25, spot)
+	eq(log.registers, 2); eq(arcade.register, 0)
+end)
+
+test("Kassierer kaufen: Geld aus den Geräten wandert an die Kasse", function()
+	local data = Tycoon.newData()
+	for _, id in { "arcade1", "arcade2", "arcade3", "arcade4" } do data.owned[id] = true end
+	data.cash = 1000
 	local arcade = newArcade(data)
-	for i = 0, 400 do arcade:step(i * 0.25, nil) end
-	assert(arcade.data.cash > 0)
+	arcade.stations.arcade2.till = 75
+	eq(arcade:buy("cashier"), true)
+	eq(arcade.register, 75); eq(arcade.stations.arcade2.till, 0)
+end)
+
+test("Kleinigkeiten: viele, günstig, sofort nach dem ersten Automaten, nicht im Laufweg", function()
+	local count, soon = 0, 0
+	for _, item in Config.Items do
+		if item.small then
+			count += 1
+			assert(item.price <= 250 and item.incomeBonus)
+			if item.requires == "arcade1" then soon += item.price end
+			if item.z < 0 and item.id ~= "lights" and item.id ~= "trash" then
+				for _, lane in { -9, -18, -27, -36 } do assert(math.abs(item.z - lane) >= 4, item.id) end
+			end
+		end
+	end
+	eq(count, 20)
+	assert(soon <= Config.StartCash - 50 + Config.Quests[1].reward, "die ersten fünf gehen sofort")
 end)
 
 test("Neueröffnung nur mit goldener Fassade und genug Geld", function()
@@ -281,7 +319,7 @@ test("Aufträge: Lohn einmal, danach endlos", function()
 	local arcade = newArcade()
 	arcade:buy("arcade1")
 	arcade:stepQuest()
-	eq(arcade.data.quest, 2); eq(arcade.data.cash, 60)
+	eq(arcade.data.quest, 2); eq(arcade.data.cash, 110)
 	arcade:stepQuest()
 	eq(arcade.data.quest, 2)
 	local late = everything()

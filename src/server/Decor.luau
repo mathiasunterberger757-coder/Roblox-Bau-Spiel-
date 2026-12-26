@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Figure = require(Shared.Figure)
 local Theme = require(Shared.Theme)
 local Kit = require(script.Parent.Kit)
+local SmallDecor = require(script.Parent.SmallDecor)
 
 local Decor = {}
 
@@ -50,6 +51,10 @@ local BUILD: { [string]: (Model, CFrame) -> () } = {
 			Kit.box(m, cf * CFrame.new(-3.2 + i % 2 * 0.9, 3.8 + math.floor(i / 2) * 0.35, -0.9), Vector3.new(0.8, 0.32, 1.1), Color3.fromRGB(96, 168, 104), SOFT)
 		end
 		staff(m, cf * CFrame.new(0, 0.2, 0.6), Color3.fromRGB(30, 150, 110), 3, true)
+		-- Leuchtkreis davor: hier holt der Besitzer sein Geld ab
+		Kit.cylinder(m, cf * CFrame.new(0, 0.26, -4.8), 0.2, 7.6, Theme.goldLight, Kit.Neon)
+		Kit.cylinder(m, cf * CFrame.new(0, 0.3, -4.8), 0.2, 7, Color3.fromRGB(24, 92, 62), SOFT)
+		Kit.cylinder(m, cf * CFrame.new(0, 0.34, -4.8), 0.2, 5, Theme.green, Kit.with(Kit.Neon, { Transparency = 0.2, Name = "Abholkreis" }))
 	end,
 	snacks = function(m, cf)
 		Kit.rounded(m, cf * CFrame.new(0, 1.7, 0), Vector3.new(4.4, 3.4, 10), 0.8, Theme.wood, Kit.Wood)
@@ -187,7 +192,7 @@ local BUILD: { [string]: (Model, CFrame) -> () } = {
 
 -- nil bei Käufen, die nur das Gebäude verändern (Neon, Gold)
 function Decor.build(id: string, cf: CFrame): Model?
-	local build = BUILD[id]
+	local build = BUILD[id] or SmallDecor[id]
 	if not build then
 		return nil
 	end

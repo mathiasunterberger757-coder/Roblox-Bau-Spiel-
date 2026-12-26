@@ -345,6 +345,7 @@ function Building.build(cf: CFrame, options: Options): Model
 		end
 	end
 	marquee(m, cf, trim)
+	Kit.box(m, cf * CFrame.new(0, 6, 2), Vector3.new(14.4, 12, 3), Theme.night, { Name = "Autosperre", CollisionGroup = "Autosperre", Transparency = 1, CanTouch = false, CanQuery = false, CastShadow = false })
 	roof(m, cf * CFrame.new(0, floors * H, 0), depth, options.title, trim, wall, options.neon, options.gold)
 	if floors > 1 then
 		stairwell(m, cf, floors)
@@ -380,16 +381,17 @@ local function signAnchor(m: Model, cf: CFrame, height: number): BasePart
 end
 
 -- Kaufplatte mit Leuchtring und Preiskarte
-function Building.pad(cf: CFrame, name: string, price: string, hint: string?, icon: string): (Model, BasePart)
+function Building.pad(cf: CFrame, name: string, price: string, hint: string?, icon: string, small: boolean?): (Model, BasePart)
 	local m = Kit.model("Kaufplatte")
-	Kit.cylinder(m, cf * CFrame.new(0, 0.12, 0), 0.24, 6.6, Theme.silver, Kit.with(Kit.Metal, { CanCollide = false }))
-	Kit.cylinder(m, cf * CFrame.new(0, 0.2, 0), 0.24, 6.1, Theme.cyan, Kit.Neon)
-	Kit.cylinder(m, cf * CFrame.new(0, 0.24, 0), 0.24, 5.6, Theme.night, { CanCollide = false })
-	local plate = Kit.cylinder(m, cf * CFrame.new(0, 0.3, 0), 0.24, 4.9, Theme.green, Kit.with(Kit.Neon, { Name = "Platte" }))
+	local s = if small then 0.66 else 1
+	Kit.cylinder(m, cf * CFrame.new(0, 0.12, 0), 0.24, 6.6 * s, Theme.silver, Kit.with(Kit.Metal, { CanCollide = false }))
+	Kit.cylinder(m, cf * CFrame.new(0, 0.2, 0), 0.24, 6.1 * s, if small then Theme.goldLight else Theme.cyan, Kit.Neon)
+	Kit.cylinder(m, cf * CFrame.new(0, 0.24, 0), 0.24, 5.6 * s, Theme.night, { CanCollide = false })
+	local plate = Kit.cylinder(m, cf * CFrame.new(0, 0.3, 0), 0.24, 4.9 * s, Theme.green, Kit.with(Kit.Neon, { Name = "Platte" }))
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Preis"
-	gui.Size = UDim2.fromScale(8.5, 4.2)
-	gui.MaxDistance = 90
+	gui.Size = UDim2.fromScale(8.5 * s, 4.2 * s)
+	gui.MaxDistance = if small then 65 else 90
 	gui.LightInfluence = 0
 	local card = Kit.frame(gui, Color3.new(1, 1, 1), UDim2.fromScale(0.02, 0.02), UDim2.fromScale(0.96, 0.96), 0.14)
 	card.BackgroundTransparency = 0.06
@@ -401,8 +403,27 @@ function Building.pad(cf: CFrame, name: string, price: string, hint: string?, ic
 	local tag = Kit.frame(card, Color3.new(1, 1, 1), UDim2.fromScale(0.08, 0.6), UDim2.fromScale(0.84, 0.32), 0.4)
 	Kit.gradient(tag, Color3.fromRGB(120, 240, 150), Color3.fromRGB(36, 160, 84))
 	Kit.stroke(Kit.label(tag, price, Theme.white, UDim2.fromScale(0.05, 0.08), UDim2.fromScale(0.9, 0.84)), Color3.fromRGB(16, 80, 44), 1.5)
-	gui.Parent = signAnchor(m, cf, 4.4)
+	gui.Parent = signAnchor(m, cf, 4.4 * s)
 	return m, plate
+end
+
+-- Leuchtkreis und Betrag vor der Kasse. Der Name "Kasse" blendet das Schild bei fremden Arcades aus.
+function Building.registerSign(m: Model, cf: CFrame): TextLabel
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Kasse"
+	gui.Size = UDim2.fromScale(9, 3.6)
+	gui.MaxDistance = 110
+	gui.LightInfluence = 0
+	local card = Kit.frame(gui, Color3.new(1, 1, 1), UDim2.fromScale(0.02, 0.02), UDim2.fromScale(0.96, 0.96), 0.16)
+	card.BackgroundTransparency = 0.06
+	Kit.gradient(card, Theme.plumLight, Theme.night)
+	Kit.gradient(Kit.stroke(card, Color3.new(1, 1, 1), 2.5), Theme.goldLight, Theme.pink, 20)
+	Kit.label(card, "💰", Theme.white, UDim2.fromScale(0.04, 0.12), UDim2.fromScale(0.2, 0.5))
+	local amount = Kit.label(card, "0 $", Theme.goldLight, UDim2.fromScale(0.26, 0.08), UDim2.fromScale(0.7, 0.56))
+	Kit.stroke(amount, Theme.night, 2)
+	Kit.label(card, "Hier Geld abholen", Theme.green, UDim2.fromScale(0.08, 0.68), UDim2.fromScale(0.84, 0.24))
+	gui.Parent = signAnchor(m, cf * CFrame.new(0, 0, -2), 10.2)
+	return amount
 end
 
 -- Was später kommt: grauer Ring und ein kleines Preisschild mit Schloss

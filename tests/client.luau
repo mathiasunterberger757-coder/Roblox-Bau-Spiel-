@@ -65,6 +65,7 @@ end
 env.services.Players = { LocalPlayer = player }
 env.services.Workspace = clientWorkspace
 env.services.RunService = { RenderStepped = frames }
+env.services.SoundService = Instance.new("Folder")
 env.services.TweenService = {
 	Create = function(_, target, _, goal)
 		for key in goal do local _ = target[key] end -- Eigenschaft muss existieren

@@ -433,6 +433,8 @@ function Stations.build(kind: string, cf: CFrame, level: number, variant: number
 end
 
 -- Höhe der Kassenanzeige über dem Boden
-Stations.LabelHeight = { arcade = 11, retro = 15.2, hockey = 11.6, dance = 12.2, racing = 11.9, pinball = 11.9, vr = 12.4, space = 14.4 }
+Stations.LabelHeight = { arcade = 11, retro = 15.2, hockey = 8.4, dance = 8.4, racing = 8.2, pinball = 8.4, vr = 8.6, space = 14.4 }
+-- und wie weit vorne sie hängt: unter und vor den Lampen, damit nichts den Preis verdeckt
+Stations.LabelFront = { hockey = 4.6, dance = 6.4, racing = 5.4, pinball = 4.4, vr = 5.2 } :: { [string]: number }
 
 return Stations

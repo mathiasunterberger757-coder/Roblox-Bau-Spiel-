@@ -60,7 +60,7 @@ type Guest = {
 
 export type Hooks = {
 	notify: (kind: string, text: string) -> (),
-	collected: (position: Vector3, amount: number) -> (),
+	collected: (position: Vector3, amount: number, register: boolean) -> (), -- register: an der Kasse abgeholt
 	now: () -> number,
 }
 
@@ -115,7 +115,9 @@ function Tycoon.new(player: Player, cf: CFrame, data: Data, hooks: Hooks)
 	self.ridePhase = "wait" :: "wait" | "pickup" | "deliver"
 	self.rideReady = 0
 	self.rideSide = 1
-	self.nextCashier = 0
+	self.register = 0 -- Geld, das an der Kasse auf den Besitzer wartet
+	self.registerLabel = nil :: TextLabel?
+	self.atRegister = false
 	self:rebuild()
 	return self
 end
@@ -217,6 +219,12 @@ function Tycoon.refreshStation(self: Tycoon, station: Station)
 	local factor = self:factor()
 	local cap = Economy.tillCap(station.id, level, factor)
 	local full = station.till >= cap
+	if self.data.owned.cashier then -- Gäste zahlen direkt an der Kasse
+		station.label.Text = `{Format.money(Economy.fee(station.id, level, factor))} pro Spiel`
+		station.label.TextColor3 = Theme.cyan
+		station.model:SetAttribute("Belegt", station.busy)
+		return
+	end
 	station.label.Text = if full then `VOLL! {Format.money(station.till)}` else Format.money(station.till)
 	station.label.TextColor3 = if full then Theme.pink else Theme.goldLight
 	station.model:SetAttribute("Belegt", station.busy)
@@ -246,7 +254,7 @@ function Tycoon.stationModel(self: Tycoon, id: string, kind: string, cf: CFrame)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Kasse"
 	gui.Size = UDim2.fromScale(7.5, 2.7)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, Stations.LabelHeight[kind] - 3.5, 0)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, Stations.LabelHeight[kind] - 3.5, 2 - (Stations.LabelFront[kind] or 2))
 	gui.MaxDistance = 75
 	gui.LightInfluence = 0
 	local label = Kit.label(gui, "", Theme.goldLight, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.55))
@@ -299,11 +307,25 @@ function Tycoon.addStation(self: Tycoon, item: Config.Item)
 end
 
 function Tycoon.addDecor(self: Tycoon, item: Config.Item)
-	local model = Decor.build(item.id, self.cf * CFrame.new(item.x, 0, item.z))
+	local inside = item.small and item.z < 0 -- der Saalboden liegt etwas höher
+	local model = Decor.build(item.id, self.cf * CFrame.new(item.x, if inside then 0.18 else 0, item.z))
 	if model then
 		model.Parent = self.folder
 		self.decor[item.id] = model
 	end
+	if item.id == "cashier" then
+		self.registerLabel = Building.registerSign(model :: Model, self.cf * CFrame.new(item.x, 0, item.z))
+		self:refreshRegister()
+	end
+end
+
+function Tycoon.refreshRegister(self: Tycoon)
+	local label = self.registerLabel
+	if label then
+		label.Text = Format.money(self.register)
+		label.TextColor3 = if self.register > 0 then Theme.goldLight else Theme.white
+	end
+	self.player:SetAttribute("Kasse", if label then self.register else nil)
 end
 
 function Tycoon.padPosition(self: Tycoon, item: Config.Item): CFrame
@@ -332,7 +354,7 @@ function Tycoon.refreshPads(self: Tycoon)
 		used[key(item)] = true
 		if not self.pads[item.id] then
 			local id = item.id
-			local pad, plate = Building.pad(self:padPosition(item), item.name, Format.money(item.price), item.hint, item.icon)
+			local pad, plate = Building.pad(self:padPosition(item), item.name, Format.money(item.price), item.hint, item.icon, item.small)
 			pad:SetAttribute("Kauf", id)
 			pad:SetAttribute("Kosten", item.price)
 			pad:SetAttribute("Titel", item.name)
@@ -352,7 +374,7 @@ function Tycoon.refreshPads(self: Tycoon)
 	local floors = Economy.floorCount(owned)
 	local wanted: { [string]: boolean } = {}
 	for _, item in Config.Items do
-		if not owned[item.id] and not self.pads[item.id] and (item.floor or 1) <= floors then
+		if not item.small and not owned[item.id] and not self.pads[item.id] and (item.floor or 1) <= floors then
 			local at = key(item)
 			if not used[at] then
 				used[at], wanted[item.id] = true, true
@@ -383,6 +405,7 @@ function Tycoon.rebuild(self: Tycoon)
 		pad:Destroy()
 	end
 	self:removeCar()
+	self.registerLabel = nil
 	table.clear(self.stations)
 	table.clear(self.decor)
 	table.clear(self.pads)
@@ -401,6 +424,7 @@ function Tycoon.rebuild(self: Tycoon)
 		end
 	end
 	self:parkCar()
+	self:refreshRegister()
 	self:refreshPads()
 	self:publish()
 end
@@ -420,6 +444,18 @@ function Tycoon.buy(self: Tycoon, id: string): boolean
 		self:addStation(item)
 	elseif item.kind == "decor" then
 		self:addDecor(item)
+	end
+	if id == "cashier" then -- was noch in den Geräten liegt, wandert an die Kasse
+		for _, station in self.stations do
+			self.register += station.till
+			station.till = 0
+		end
+		self:refreshRegister()
+	end
+	if id == "cashier" or item.incomeBonus then
+		for _, station in self.stations do
+			self:refreshStation(station)
+		end
 	end
 	if item.kind == "car" or id == "garage" then
 		self:parkCar()
@@ -479,6 +515,7 @@ function Tycoon.rebirth(self: Tycoon): boolean
 	data.owned = kept
 	data.levels = {}
 	data.rebirths += 1
+	self.register = 0
 	self:rebuild()
 	self.hooks.notify("neueroeffnung", `Neueröffnung! Dauerhaft +{Config.RebirthBonus * 100 * data.rebirths} % Einnahmen`)
 	return true
@@ -552,7 +589,7 @@ function Tycoon.stepRide(self: Tycoon, now: number)
 		self:setMarker(nil, "")
 		self.data.rides += 1
 		self:addCash(reward)
-		self.hooks.collected(dropOff + Vector3.new(0, 7, 0), reward)
+		self.hooks.collected(dropOff + Vector3.new(0, 7, 0), reward, false)
 		self.hooks.notify("fahrt", `Gästefahrt geschafft: +{Format.money(reward)}`)
 	end
 end
@@ -654,7 +691,18 @@ function Tycoon.collectAll(self: Tycoon): number
 	for _, station in self.stations do
 		total += self:collect(station)
 	end
-	return total
+	return total + self:collectRegister()
+end
+
+function Tycoon.collectRegister(self: Tycoon): number
+	local amount = self.register
+	if amount <= 0 then
+		return 0
+	end
+	self.register = 0
+	self:refreshRegister()
+	self:addCash(amount)
+	return amount
 end
 
 ----------------------------------------------------------------------
@@ -782,13 +830,18 @@ local function stepGuest(self: Tycoon, guest: Guest, now: number): boolean
 		self:refreshStation(station)
 		return true
 	end
-	-- Runde vorbei: fester Betrag in die Gerätekasse
+	-- Runde vorbei: fester Betrag in die Gerätekasse, mit Kassierer an die Kasse
 	local level, factor = self:level(station.id), self:factor()
 	local fee = Economy.fee(station.id, level, factor) * (if guest.vip then Config.VipFactor else 1)
 	if Economy.rush(now) then
 		fee *= Config.RushFactor
 	end
-	station.till = math.min(station.till + fee, Economy.tillCap(station.id, level, factor))
+	if self.data.owned.cashier then
+		self.register += fee
+		self:refreshRegister()
+	else
+		station.till = math.min(station.till + fee, Economy.tillCap(station.id, level, factor))
+	end
 	station.busy -= 1
 	station.seats[guest.seat] = false
 	self:refreshStation(station)
@@ -831,26 +884,30 @@ function Tycoon.step(self: Tycoon, now: number, ownerPosition: Vector3?)
 			if sameFloor and (offset * Vector3.new(1, 0, 1)).Magnitude <= Config.CollectRadius then
 				local amount = self:collect(station)
 				if amount > 0 then
-					self.hooks.collected(station.cf.Position + Vector3.new(0, 8, 0), amount)
+					self.hooks.collected(station.cf.Position + Vector3.new(0, 8, 0), amount, false)
 				end
 			end
 		end
 	end
-	if self.data.owned.cashier and now >= self.nextCashier then
-		self.nextCashier = now + Config.CashierInterval
-		local amount = self:collectAll()
-		local desk = self.decor.cashier
-		if amount > 0 and desk then
-			self.hooks.collected(self.cf * Vector3.new(13, 9, -2.6), amount)
+	-- Kasse: einmal abholen pro Besuch, wer stehen bleibt, bekommt nichts nach
+	local offset = if ownerPosition and self.data.owned.cashier then self.cf:PointToObjectSpace(ownerPosition) - Config.RegisterSpot else nil
+	local near = offset ~= nil and math.abs(offset.Y) < Config.FloorHeight / 2 and (offset * Vector3.new(1, 0, 1)).Magnitude <= Config.RegisterRadius
+	if near and not self.atRegister then
+		local amount = self:collectRegister()
+		if amount > 0 then
+			self.atRegister = true
+			self.hooks.collected(self.cf * Vector3.new(13, 7, -5), amount, true)
 		end
+	elseif not near then
+		self.atRegister = false
 	end
 	self:stepRide(now)
 	self:stepQuest()
 end
 
--- Stand zum Speichern: Geld in den Gerätekassen zählt mit
+-- Stand zum Speichern: Geld in den Geräten und an der Kasse zählt mit
 function Tycoon.snapshot(self: Tycoon): Data
-	local till = 0
+	local till = self.register
 	for _, station in self.stations do
 		till += station.till
 	end

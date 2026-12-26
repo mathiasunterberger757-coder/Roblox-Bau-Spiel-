@@ -11,9 +11,8 @@ local Car = {}
 export type Car = { model: Model, root: Part, seat: VehicleSeat }
 
 type Look = { paint: Color3, trim: Color3, seat: Color3, spoiler: boolean, glow: Color3? }
-local LEATHER = { Material = Enum.Material.Leather }
 local LOOKS: { [string]: Look } = {
-	car = { paint = Color3.fromRGB(64, 176, 214), trim = Theme.white, seat = Color3.fromRGB(150, 96, 60), spoiler = false },
+	car = { paint = Color3.fromRGB(28, 82, 190), trim = Theme.black, seat = Color3.fromRGB(150, 96, 60), spoiler = false },
 	car2 = { paint = Color3.fromRGB(206, 28, 48), trim = Theme.black, seat = Theme.black, spoiler = true },
 	car3 = { paint = Theme.gold, trim = Theme.black, seat = Theme.white, spoiler = true, glow = Theme.pink },
 }
@@ -30,58 +29,116 @@ local function seat(class: string, m: Model, cf: CFrame, color: Color3, name: st
 	return s
 end
 
+-- Sportliche Limousine: lange Haube, Doppelgrill, runde Leuchtringe. Bewusst ohne Marke und Logo.
 local function body(m: Model, cf: CFrame, look: Look)
 	local paint = Kit.with(Kit.Metal, { Reflectance = 0.18 })
+	local glass = { Material = Enum.Material.Glass, Color = Color3.fromRGB(40, 52, 70), Transparency = 0.45, Reflectance = 0.15 }
+	local dark = look.paint:Lerp(Theme.black, 0.35)
 	local function at(x: number, y: number, z: number): CFrame
 		return cf * CFrame.new(x, y, z)
 	end
-	Kit.rounded(m, at(0, 1.35, 0), Vector3.new(5.6, 0.7, 13), 1, look.trim, Kit.Metal)
-	Kit.rounded(m, at(0, 2, -4.1), Vector3.new(5.8, 0.9, 4.9), 1.2, look.paint, paint)
-	Kit.wedge(m, at(0, 2.65, -3.9), Vector3.new(4.4, 0.45, 4), look.paint, paint)
-	Kit.rounded(m, at(0, 2.15, 4.4), Vector3.new(5.8, 1.2, 4.2), 1.2, look.paint, paint)
+	-- schräger Balken zwischen zwei Punkten, für Säulen und Kanten
+	local function beam(a: Vector3, b: Vector3, thickness: number, color: Color3)
+		local from, to = cf * a, cf * b
+		Kit.box(m, CFrame.lookAt((from + to) / 2, to), Vector3.new(thickness, thickness, (to - from).Magnitude + thickness * 0.5), color, paint)
+	end
+
+	Kit.rounded(m, at(0, 1.05, 0), Vector3.new(6, 0.5, 15.2), 1.2, look.trim)
+	Kit.rounded(m, at(0, 2.1, 0), Vector3.new(6, 1.7, 15), 1.2, look.paint, paint)
+	-- Haube mit zwei Kanten und Kofferraum
+	Kit.wedge(m, at(0, 3.13, -4.7), Vector3.new(5.2, 0.4, 4.6), look.paint, paint)
+	for _, x in { -1.3, 1.3 } do
+		Kit.wedge(m, at(x, 3.24, -4.7), Vector3.new(0.28, 0.42, 4.5), look.paint, paint)
+	end
+	Kit.box(m, at(0, 3.05, 5.9), Vector3.new(5.2, 0.3, 2.5), look.paint, paint)
+	Kit.box(m, at(0, 3.26, 7.1) * CFrame.Angles(-0.15, 0, 0), Vector3.new(5, 0.16, 0.7), look.trim)
+
+	-- Dachaufbau
+	Kit.rounded(m, at(0, 5.35, 1.1), Vector3.new(4.7, 0.22, 3.6), 0.5, look.paint, paint)
+	Kit.box(m, at(0, 5.44, 1), Vector3.new(3, 0.1, 2.4), Theme.black, { Reflectance = 0.15 })
+	Kit.box(m, at(0, 4.2, -1.7) * CFrame.Angles(0.76, 0, 0), Vector3.new(4.6, 2.9, 0.1), Theme.black, glass)
+	Kit.box(m, at(0, 4.2, 3.95) * CFrame.Angles(-0.78, 0, 0), Vector3.new(4.5, 2.95, 0.1), Theme.black, glass)
+	Kit.wedge(m, at(0, 5.6, 2.6) * CFrame.Angles(0, 0, 0), Vector3.new(0.12, 0.45, 0.8), look.trim) -- Antenne
 	for _, side in { -1, 1 } do
-		Kit.box(m, at(side * 2.65, 2.15, 0.4), Vector3.new(0.5, 1.2, 5.4), look.paint, paint) -- Tür
-		Kit.box(m, at(side * 2.93, 2.2, -0.6), Vector3.new(0.08, 0.14, 0.8), Theme.silver, Kit.Metal)
-		Kit.box(m, at(side * 2.95, 1.5, 0), Vector3.new(0.1, 0.16, 8), Theme.gold, Kit.Metal)
-		Kit.box(m, at(side * 3.1, 3.1, -1.8), Vector3.new(0.7, 0.45, 0.35), look.paint, paint) -- Spiegel
-		for _, z in { -4.2, 4.2 } do
+		local x = side * 2.4
+		Kit.box(m, at(x, 4.15, 1.1), Vector3.new(0.1, 2.2, 3.5), Theme.black, glass)
+		Kit.wedge(m, at(x, 4.15, -1.6), Vector3.new(0.1, 2.2, 1.9), Theme.black, glass)
+		Kit.wedge(m, at(x, 4.15, 3.85) * CFrame.Angles(0, math.pi, 0), Vector3.new(0.1, 2.2, 2), Theme.black, glass)
+		beam(Vector3.new(x, 3.05, -2.7), Vector3.new(x, 5.3, -0.6), 0.2, look.paint)
+		beam(Vector3.new(x, 5.3, 2.8), Vector3.new(x, 3.05, 5), 0.34, look.paint)
+		beam(Vector3.new(x, 5.3, -0.6), Vector3.new(x, 5.3, 2.8), 0.2, look.paint)
+		Kit.box(m, at(side * 2.46, 4.15, 1.35), Vector3.new(0.1, 2.2, 0.22), Theme.black)
+		Kit.box(m, at(side * 2.5, 3.08, 1.1), Vector3.new(0.14, 0.1, 7.4), Theme.silver, Kit.Metal)
+		-- Tür, Griffe, Zierkante, Schweller, Spiegel
+		Kit.box(m, at(side * 3.01, 2.68, 0.3), Vector3.new(0.05, 0.08, 9.6), dark, paint)
+		for _, z in { -2.1, 1.35 } do
+			Kit.box(m, at(side * 3.01, 2.2, z), Vector3.new(0.04, 1.4, 0.06), Theme.black)
+			Kit.box(m, at(side * 3.04, 2.86, z + 2.5), Vector3.new(0.08, 0.13, 0.75), Theme.silver, Kit.Metal)
+		end
+		Kit.box(m, at(side * 3, 1.15, 0), Vector3.new(0.3, 0.3, 6.6), look.trim)
+		Kit.box(m, at(side * 2.95, 3.35, -1.75), Vector3.new(0.85, 0.5, 0.45), look.paint, paint)
+		-- Räder im dunklen Radkasten
+		for _, z in { -4.7, 4.7 } do
 			local turn = CFrame.Angles(0, math.pi / 2, 0)
-			Kit.disc(m, at(side * 2.6, 1.1, z) * turn, 1, 2.5, Color3.fromRGB(20, 20, 24))
-			Kit.disc(m, at(side * 3.05, 1.1, z) * turn, 0.14, 1.7, Theme.silver, Kit.Metal)
-			Kit.disc(m, at(side * 3.12, 1.1, z) * turn, 0.1, 0.5, look.paint, Kit.Metal)
-			for i = 0, 4 do -- Speichen
-				Kit.box(m, at(side * 3.12, 1.1, z) * CFrame.Angles(i * math.pi * 2 / 5, 0, 0) * CFrame.new(0, 0.42, 0), Vector3.new(0.08, 0.8, 0.2), Theme.black, Kit.Metal)
+			Kit.disc(m, at(side * 2.62, 1.5, z) * turn, 0.82, 3.3, Theme.black)
+			Kit.disc(m, at(side * 2.65, 1.4, z) * turn, 1, 2.8, Color3.fromRGB(20, 20, 24))
+			Kit.disc(m, at(side * 3.12, 1.4, z) * turn, 0.1, 2.1, Color3.fromRGB(58, 60, 70), Kit.Metal)
+			Kit.disc(m, at(side * 3.2, 1.4, z) * turn, 0.1, 0.45, Theme.silver, Kit.Metal)
+			for i = 0, 4 do -- Doppelspeichen
+				for _, lean in { -0.13, 0.13 } do
+					Kit.box(m, at(side * 3.19, 1.4, z) * CFrame.Angles(i * math.pi * 2 / 5 + lean, 0, 0) * CFrame.new(0, 0.55, 0), Vector3.new(0.08, 1, 0.13), Theme.silver, Kit.Metal)
+				end
 			end
 		end
-		local front = Kit.ball(m, at(side * 1.9, 2.05, -6.2), 0.95, Theme.warm, Kit.Neon)
-		local beam = Instance.new("SpotLight")
-		beam.Face = Enum.NormalId.Front
-		beam.Color = Theme.lamp
-		beam.Range = 45
-		beam.Angle = 55
-		beam.Brightness = 1.4
-		beam.Parent = front
-		Kit.box(m, at(side * 1.8, 2.3, 6.5), Vector3.new(1.4, 0.35, 0.15), Color3.fromRGB(255, 50, 50), Kit.Neon)
-		Kit.disc(m, at(side * 1.3, 1.2, 6.5), 0.3, 0.55, Theme.silver, Kit.Metal) -- Auspuff
-		Kit.box(m, at(side * 1.2, 3.3, 1.75) * CFrame.Angles(0.15, 0, 0), Vector3.new(1.8, 2.1, 0.45), look.seat, LEATHER)
+		-- Doppelgrill mit senkrechten Streben
+		Kit.box(m, at(side * 0.72, 2.2, -7.5), Vector3.new(1.3, 1.15, 0.16), Theme.silver, Kit.Metal)
+		Kit.box(m, at(side * 0.72, 2.2, -7.56), Vector3.new(1.08, 0.94, 0.16), Theme.black)
+		for i = -2, 2 do
+			Kit.box(m, at(side * 0.72 + i * 0.2, 2.2, -7.64), Vector3.new(0.05, 0.92, 0.06), Theme.silver, Kit.Metal)
+		end
+		-- Scheinwerfer: je zwei Leuchtringe
+		Kit.box(m, at(side * 2.12, 2.42, -7.28) * CFrame.Angles(0, side * -0.32, 0), Vector3.new(1.4, 0.66, 0.4), Theme.black)
+		for i, offset in { 1.82, 2.4 } do
+			local ring = at(side * offset, 2.42, -7.56 + (i - 1) * 0.19) * CFrame.Angles(0, side * -0.32, 0)
+			local front = Kit.disc(m, ring, 0.06, 0.56, Theme.white, Kit.Neon)
+			Kit.disc(m, ring * CFrame.new(0, 0, -0.04), 0.06, 0.38, Theme.black)
+			Kit.disc(m, ring * CFrame.new(0, 0, -0.08), 0.06, 0.2, Theme.white, Kit.Neon)
+			if i == 1 then
+				local lamp = Kit.box(m, at(side * offset, 2.42, -7.7), Vector3.new(0.1, 0.1, 0.1), Theme.white, { Transparency = 1 })
+				local light = Instance.new("SpotLight")
+				light.Face = Enum.NormalId.Front
+				light.Color = Theme.lamp
+				light.Range = 45
+				light.Angle = 55
+				light.Brightness = 1.4
+				light.Parent = lamp
+			else
+				front.Name = "Leuchtring"
+			end
+		end
+		-- L-förmige Rückleuchten, Doppelauspuff
+		Kit.box(m, at(side * 1.85, 2.6, 7.46), Vector3.new(1.7, 0.24, 0.16), Color3.fromRGB(255, 50, 50), Kit.Neon)
+		Kit.box(m, at(side * 2.35, 2.35, 7.4), Vector3.new(0.7, 0.3, 0.16), Color3.fromRGB(255, 50, 50), Kit.Neon)
+		for _, offset in { 1.5, 2.05 } do
+			Kit.disc(m, at(side * offset, 1.15, 7.6), 0.4, 0.46, Theme.silver, Kit.Metal)
+			Kit.disc(m, at(side * offset, 1.15, 7.72), 0.2, 0.3, Theme.black)
+		end
+		Kit.box(m, at(side * 1.2, 3.6, 1.7), Vector3.new(1.6, 1.8, 0.4), look.seat, { Material = Enum.Material.Leather })
 	end
-	Kit.box(m, at(0, 1.9, -6.35), Vector3.new(2.6, 0.45, 0.2), Theme.black, Kit.Metal)
-	Kit.box(m, at(0, 1.6, 0.4), Vector3.new(4.8, 0.3, 5), look.seat, LEATHER)
-	Kit.box(m, at(0, 2.5, -1.7), Vector3.new(4.8, 0.7, 0.7), look.trim)
-	Kit.disc(m, at(-1.2, 2.9, -1.15) * CFrame.Angles(-0.4, 0, 0), 0.14, 1.2, Theme.black)
-	Kit.box(m, at(0, 3.35, -1.95) * CFrame.Angles(0.5, 0, 0), Vector3.new(4.9, 1.6, 0.12), Color3.fromRGB(170, 215, 240), { Material = Enum.Material.Glass, Transparency = 0.55 })
-	Kit.box(m, at(0, 4.05, -1.55), Vector3.new(5, 0.14, 0.2), Theme.silver, Kit.Metal)
+	-- Lufteinlass, Kennzeichen, Heckblende
+	Kit.box(m, at(0, 1.4, -7.5), Vector3.new(4.4, 0.4, 0.14), Theme.black)
+	Kit.box(m, at(0, 0.9, -7.6), Vector3.new(4.8, 0.12, 0.5), look.trim)
+	Kit.box(m, at(0, 1.3, 7.5), Vector3.new(5, 0.5, 0.14), Theme.black)
+	local plate = Kit.box(m, at(0, 1.95, 7.52), Vector3.new(1.9, 0.48, 0.08), Theme.white)
+	Kit.label(Kit.surface(plate, Enum.NormalId.Back, 60), "ARCADE", Theme.black)
 	if look.spoiler then
-		for _, x in { -1.9, 1.9 } do
-			Kit.box(m, at(x, 3.2, 5.7), Vector3.new(0.25, 1.1, 0.7), look.trim)
+		for _, x in { -1.7, 1.7 } do
+			Kit.box(m, at(x, 3.6, 6.8), Vector3.new(0.2, 0.7, 0.6), look.trim)
 		end
-		Kit.box(m, at(0, 3.8, 5.8) * CFrame.Angles(-0.1, 0, 0), Vector3.new(5.6, 0.2, 1.3), look.paint, paint)
-		for _, x in { -0.7, 0.7 } do
-			Kit.box(m, at(x, 2.68, 4.4), Vector3.new(0.6, 0.18, 4), look.trim)
-		end
+		Kit.box(m, at(0, 4, 6.9) * CFrame.Angles(-0.1, 0, 0), Vector3.new(5.4, 0.16, 1.1), look.trim)
 	end
 	if look.glow then
-		local strip = Kit.box(m, at(0, 0.95, 0), Vector3.new(4.4, 0.12, 9), look.glow, Kit.Neon)
+		local strip = Kit.box(m, at(0, 0.8, 0), Vector3.new(4.4, 0.12, 9), look.glow, Kit.Neon)
 		Kit.light(strip, look.glow, 12, 1.2)
 	end
 end
@@ -95,7 +152,7 @@ local function prompt(parent: Instance, name: string, action: string, title: str
 	p.MaxActivationDistance = 11
 	p.RequiresLineOfSight = false
 	local anchor = Instance.new("Attachment") -- über dem Sitz, damit das Schild gut zu sehen ist
-	anchor.CFrame = CFrame.new(0, 2.5, 0)
+	anchor.CFrame = CFrame.new(0, 4, 0)
 	anchor.Parent = parent
 	p.Parent = anchor
 	return p
@@ -127,17 +184,17 @@ function Car.build(id: string, owner: Player, cf: CFrame): Car
 	end
 
 	local slide = PhysicalProperties.new(1, 0, 0, 100, 1)
-	local hidden = { Transparency = 1, CustomPhysicalProperties = slide }
-	local root = Kit.box(m, cf * CFrame.new(0, 2, 0), Vector3.new(5.6, 1.2, 12.6), Theme.black, Kit.with(hidden, { Name = "Fahrwerk" }))
+	local hidden = { Transparency = 1, CustomPhysicalProperties = slide, CollisionGroup = "Autos" } -- die Gruppe hält die Autosperre vor den Türen auf
+	local root = Kit.box(m, cf * CFrame.new(0, 2, 0), Vector3.new(5.8, 1.2, 14.8), Theme.black, Kit.with(hidden, { Name = "Fahrwerk" }))
 	-- reibungslose Kugeln statt Rädern: gleiten über Bordsteine
 	for _, x in { -2.2, 2.2 } do
-		for _, z in { -4.6, 4.6 } do
+		for _, z in { -5.4, 5.4 } do
 			Kit.ball(m, cf * CFrame.new(x, 1.1, z), 2.2, Theme.black, hidden)
 		end
 	end
-	local driver = seat("VehicleSeat", m, cf * CFrame.new(-1.2, 2, 0.6), LOOKS[id].seat, "Fahrersitz") :: VehicleSeat
+	local driver = seat("VehicleSeat", m, cf * CFrame.new(-1.2, 1.5, 0.6), LOOKS[id].seat, "Fahrersitz") :: VehicleSeat
 	driver.HeadsUpDisplay = false
-	local passenger = seat("Seat", m, cf * CFrame.new(1.2, 2, 0.6), LOOKS[id].seat, "Beifahrersitz") :: Seat
+	local passenger = seat("Seat", m, cf * CFrame.new(1.2, 1.5, 0.6), LOOKS[id].seat, "Beifahrersitz") :: Seat
 
 	for _, part in m:GetDescendants() do
 		if part:IsA("BasePart") and part ~= root then

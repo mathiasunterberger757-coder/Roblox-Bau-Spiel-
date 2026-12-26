@@ -56,7 +56,7 @@ local source = fs.readFile("src/server/Main.server.luau")
 	:gsub("remotes%.Parent = ReplicatedStorage", "REMOTES = remotes")
 -- vorab laden, weil Dateizugriffe in Lune die Koroutine anhalten
 for _, name in { "Config", "Economy", "Format", "GuestPath", "Theme", "Figure" } do env.shared(name) end
-for _, name in { "Kit", "World", "Building", "Stations", "Decor", "Car", "Tycoon", "DataService" } do env.server(name) end
+for _, name in { "Kit", "World", "Building", "Stations", "SmallDecor", "Decor", "Car", "Tycoon", "DataService" } do env.server(name) end
 local main = coroutine.create(luau.load(source, { debugName = "Main.server", environment = globals }))
 assert(coroutine.resume(main))
 local function advance(seconds)
@@ -80,10 +80,10 @@ players[1].Character = Instance.new("Model")
 local foot = Instance.new("Part")
 foot.Parent = players[1].Character
 env.signal(folder:FindFirstChild("Kaufplatte", true):FindFirstChild("Platte"), "Touched"):Fire(foot)
-assert(players[1]:GetAttribute("Geld") == 0 and sent > 0, "Kauf")
+assert(players[1]:GetAttribute("Geld") == 50 and sent > 0, "Kauf")
 advance(70)
 assert(saved["1"].data.owned.arcade1 and saved["1"].data.cash > 0, "Autospeichern")
-assert(players[1]:FindFirstChild("leaderstats"):FindFirstChild("Geld").Value == "60 $", "Lohn des ersten Auftrags")
+assert(players[1]:FindFirstChild("leaderstats"):FindFirstChild("Geld").Value == "110 $", "Lohn des ersten Auftrags")
 
 players[1].Parent = nil
 left:Fire(players[1])
