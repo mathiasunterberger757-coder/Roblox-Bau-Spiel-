@@ -156,7 +156,7 @@ local function onPlayer(player: Player)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	local coins = Instance.new("StringValue")
-	coins.Name = "🪙"
+	coins.Name = "💰"
 	coins.Parent = stats
 	local eggs = Instance.new("IntValue")
 	eggs.Name = "🥚"
@@ -495,7 +495,7 @@ while true do
 			end
 			local stats = player:FindFirstChild("leaderstats")
 			if stats then
-				(stats:FindFirstChild("🪙") :: StringValue).Value = Format.number(farm.data.coins);
+				(stats:FindFirstChild("💰") :: StringValue).Value = Format.number(farm.data.coins);
 				(stats:FindFirstChild("🥚") :: IntValue).Value = farm.data.stats.hatched or 0
 			end
 		end

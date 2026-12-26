@@ -36,7 +36,7 @@ local PIGGY_RADIUS = 5.5
 
 function Farm.newData(): Data
 	return {
-		coins = Config.StartCoins, items = {}, nextU = 1, nests = { ["1"] = { e = 1, left = Config.Eggs[1].time } }, basket = {},
+		coins = Config.StartCoins, items = {}, nextU = 1, nests = { ["1"] = { e = 1, left = Config.StartEggTime } }, basket = {},
 		stands = Config.StartStands, nestCount = Config.StartNests, up = {}, decor = 0, index = {}, rebirths = 0, stats = {},
 		quest = 1, questBase = 0, lastSeen = 0, dailyDay = 0, streak = 0,
 	}
@@ -589,6 +589,7 @@ function Farm.step(self: Farm, dt: number, now: number, people: { Person }, even
 	local data = self.data
 	self.played += dt
 	self.bank += self.income * dt
+	self:fillNests(now) -- etwa nach einem neuen Nest oder geschenkten Eiern
 	local helpers: { [any]: boolean } = {}
 	for i = 1, data.nestCount do
 		local nest = data.nests[tostring(i)]
@@ -613,7 +614,8 @@ function Farm.step(self: Farm, dt: number, now: number, people: { Person }, even
 			local rate = Economy.rate(data.up.warmth or 0, event, near, sitting)
 			nest.left = math.max(0, nest.left - rate * dt)
 			local folder = self.nestFolders[i]
-			if folder:GetAttribute("Rate") ~= rate or nest.left <= 0 then
+			-- alle 3 Sekunden neu abgleichen, sonst laufen die Anzeigen bei Serverrucklern davon
+			if folder:GetAttribute("Rate") ~= rate or nest.left <= 0 or now - (folder:GetAttribute("T") or 0) >= 3 then
 				self:showNest(i, now, rate)
 				folder:SetAttribute("Near", near)
 			end

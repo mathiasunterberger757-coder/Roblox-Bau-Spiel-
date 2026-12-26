@@ -57,7 +57,7 @@ local function show(info: any)
 	end
 	Ui.fit(Ui.label(card, 10, 230, 280, 36, creature.name, 28, Ui.white, "Center", true), 28)
 	Ui.fit(Ui.label(card, 10, 266, 280, 30, (if mutation then Text.pick(mutation.name) .. " · " else "") .. Text.pick(rarity.name), 23, Ui.white, "Center", true), 23)
-	Ui.label(card, 10, 298, 280, 34, `🪙 {Format.number(Economy.itemIncome(info))}/s`, 26, Ui.white, "Center", true)
+	Ui.label(card, 10, 298, 280, 34, `💰 {Format.rate(Economy.itemIncome(info))}/s`, 26, Ui.white, "Center", true)
 	if info.fused then
 		Ui.label(card, 10, 336, 280, 28, t("Verschmolzen!", "Fused!"), 20, Ui.white, "Center", true)
 	else
@@ -76,7 +76,7 @@ local function show(info: any)
 		nextOne()
 	end
 	holder.Activated:Connect(finish)
-	task.delay(if big then 3.2 else 1.9, finish)
+	task.delay(if big then 3.4 else 2.5, finish)
 end
 
 function nextOne()

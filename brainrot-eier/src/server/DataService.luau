@@ -78,7 +78,7 @@ function DataService.clean(raw: any): Farm.Data
 		for i = 1, data.nestCount do
 			local nest = raw.nests[tostring(i)]
 			if type(nest) == "table" and type(nest.e) == "number" and Config.Eggs[nest.e] then
-				data.nests[tostring(i)] = { e = nest.e, left = number(nest.left, 0, Config.Eggs[nest.e].time) }
+				data.nests[tostring(i)] = { e = nest.e, left = number(nest.left, 0, math.max(Config.Eggs[nest.e].time, Config.StartEggTime)) }
 			end
 		end
 	end

@@ -151,7 +151,7 @@ function World.plot(i: number): (Model, Plot)
 	b:box(0, 0.21, 8.5, 42, 0.5, 34, rgb(244, 238, 226))
 	for col = 0, 4 do
 		for row = 0, 3 do
-			b:box(-16 + col * 8, 0.225, -4 + row * 8.5, 7.4, 0.5, 7.9, if (col + row) % 2 == 0 then color:Lerp(WHITE, 0.72) else color:Lerp(WHITE, 0.86))
+			b:box(-16 + col * 8, 0.225, -4 + row * 8.5, 7.4, 0.5, 7.9, if (col + row) % 2 == 0 then color:Lerp(WHITE, 0.45) else color:Lerp(WHITE, 0.66))
 		end
 	end
 	-- Zaun

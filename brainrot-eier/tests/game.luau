@@ -40,7 +40,7 @@ local function act(p, ...) env.signal(action, "OnServerEvent"):Fire(p, ...) end
 go(me, myCf:PointToWorldSpace(Config.nestAt(1)))
 act(me, "sit", mine:GetAttribute("Nr"), 1)
 assert(me.Character:FindFirstChildOfClass("Humanoid").SeatPart, "sitzt nicht")
-run(3)
+run(9)
 assert(mine:FindFirstChild("N1"):GetAttribute("Left") <= 0, "Ei müsste durch das Sitzen fertig sein")
 act(me, "crack", 1)
 run(0.5)
@@ -76,7 +76,7 @@ assert(mine:FindFirstChild("N1"):GetAttribute("Egg") == 1, "Kauf klappt nicht")
 assert(mine:GetAttribute("Coins") == before - 15 + 20 or mine:GetAttribute("Coins") > before - 15, "falscher Preis")
 -- Unsinn vom Client darf nichts kaputt machen
 for _, junk in { { "buy", 5 }, { "crack", "x" }, { "crack", 99 }, { "sit", 99, 1 }, { "sit", 1, 0 / 0 }, { "upgrade", "nix" }, { "sell", {} }, { "gift", -1 }, { "gift", 1.5 }, { "tradeAsk", 1 }, { "nix" }, { 5 } } do act(me, table.unpack(junk)) end
-run(3)
+run(9)
 
 -- Platten kaufen
 local function pads() go(me, myCf:PointToWorldSpace(V3.new(Config.Decor[1].x, 1, Config.Decor[1].z))) end

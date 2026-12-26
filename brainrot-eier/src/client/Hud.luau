@@ -28,7 +28,7 @@ function Hud.build(root: Frame, actions: Actions)
 	local left = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.43, 0), Size = UDim2.fromOffset(216, 402), BackgroundTransparency = 1 }, root)
 	coinCard = Ui.card(left, 0, 0, 216, 92, Ui.cream, 20)
 	Ui.shade(coinCard, Ui.yellow)
-	Ui.label(coinCard, 10, 8, 44, 44, "🪙", 34, nil, "Center")
+	Ui.label(coinCard, 10, 8, 44, 44, "💰", 34, nil, "Center")
 	coins = Ui.label(coinCard, 56, 6, 152, 46, "0", 36, Ui.white, "Left", true)
 	Ui.fit(coins, 36)
 	income = Ui.label(coinCard, 14, 52, 110, 32, "", 18, Ui.white, "Left", true)
@@ -111,7 +111,7 @@ function Hud.setCoins(value: number)
 end
 
 function Hud.setFarm(incomePerSecond: number, state: any)
-	income.Text = `+{Format.number(incomePerSecond)}/s`
+	income.Text = `+{Format.rate(incomePerSecond)}/s`
 	if state then
 		eggs.Text = `🧺 {#state.basket}/{Config.BasketStart + (state.up.basket or 0)}`
 	end
@@ -124,7 +124,7 @@ function Hud.setQuest(nr: number, done: number, incomePerSecond: number)
 		questText.Text = Text.pick(quest.text)
 		questCount.Text = `{done}/{quest.n}`
 		questFill.Size = UDim2.fromScale(math.clamp(done / quest.n, 0, 1), 1)
-		questReward.Text = "🪙 " .. Format.number(math.max(quest.reward, incomePerSecond * 45))
+		questReward.Text = "💰 " .. Format.number(math.max(quest.reward, incomePerSecond * 45))
 	end
 end
 
@@ -167,7 +167,7 @@ end
 -- Münzflug vom Sparschwein zur Anzeige
 function Hud.coinBurst(from: Vector2)
 	for i = 1, 9 do
-		local coin = Ui.label(Hud.root, 0, 0, 40, 40, "🪙", 30, nil, "Center")
+		local coin = Ui.label(Hud.root, 0, 0, 40, 40, "💰", 30, nil, "Center")
 		coin.Position = UDim2.fromOffset(from.X + math.random(-50, 50), from.Y + math.random(-40, 40))
 		task.delay(i * 0.035, function()
 			TweenService:Create(coin, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(0, 30, 0.43, -190) }):Play()

@@ -77,6 +77,7 @@ Config.FuseCount = 3
 Config.MaxStars = 3
 Config.StarFactor = 3.3
 
+Config.StartEggTime = 40 -- das erste Ei braucht länger, damit man das Draufsitzen kennenlernt
 Config.StartCoins = 20
 Config.StartStands = 5
 Config.StandPrices = { 25, 70, 180, 500, 1500, 5000, 17000, 60000, 200000, 700000, 2.5e6, 9e6, 35e6, 140e6, 600e6 }
@@ -89,7 +90,7 @@ export type Upgrade = { id: string, icon: string, name: Pair, text: Pair, max: n
 Config.Upgrades = {
 	{ id = "warmth", icon = "🔥", name = { de = "Kuschelwärme", en = "Cozy Heat" }, text = { de = "Eier brüten 15 % schneller", en = "Eggs hatch 15% faster" }, max = 20, price = 30, growth = 2.2 },
 	{ id = "luck", icon = "🍀", name = { de = "Glücksklee", en = "Lucky Clover" }, text = { de = "Seltene Kreaturen schlüpfen öfter", en = "Rare creatures hatch more often" }, max = 20, price = 60, growth = 2.4 },
-	{ id = "income", icon = "🪙", name = { de = "Futterregal", en = "Snack Shelf" }, text = { de = "10 % mehr Münzen", en = "10% more coins" }, max = 20, price = 80, growth = 2.4 },
+	{ id = "income", icon = "💰", name = { de = "Futterregal", en = "Snack Shelf" }, text = { de = "10 % mehr Münzen", en = "10% more coins" }, max = 20, price = 80, growth = 2.4 },
 	{ id = "speed", icon = "👟", name = { de = "Flinke Schuhe", en = "Swift Shoes" }, text = { de = "Du läufst schneller", en = "You run faster" }, max = 10, price = 20, growth = 2 },
 	{ id = "basket", icon = "🧺", name = { de = "Eierkorb", en = "Egg Basket" }, text = { de = "Ein Ei mehr auf Vorrat", en = "Store one more egg" }, max = 6, price = 50, growth = 4 },
 	{ id = "auto", icon = "🔨", name = { de = "Knack-Hammer", en = "Auto Cracker" }, text = { de = "Fertige Eier knacken von allein", en = "Finished eggs crack on their own" }, max = 1, price = 75000, growth = 1 },

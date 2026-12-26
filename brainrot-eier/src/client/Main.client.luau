@@ -110,20 +110,20 @@ local TOASTS: { [string]: (any) -> (string, Color3) } = {
 	poor = function() return t("Dafür fehlen dir noch Münzen", "You need more coins for that"), Ui.red end,
 	nonest = function() return t("Kein Nest frei und der Korb ist voll", "No free nest and your basket is full"), Ui.red end,
 	bought = function(a) return `🥚 {eggName(a.e)} {t("gekauft", "bought")}`, Ui.green end,
-	sold = function(a) return `{t("Verkauft für", "Sold for")} 🪙 {Format.number(a.n)}`, Ui.orange end,
-	full = function(a) return t(`Tasche voll, schwächste verkauft für 🪙 {Format.number(a.n)}`, `Bag full, sold the weakest for 🪙 {Format.number(a.n)}`), Ui.orange end,
-	quest = function(a) return `🎯 {t("Aufgabe geschafft!", "Quest done!")} +🪙 {Format.number(a.n)}`, Ui.violet end,
+	sold = function(a) return `{t("Verkauft für", "Sold for")} 💰 {Format.number(a.n)}`, Ui.orange end,
+	full = function(a) return t(`Tasche voll, schwächste verkauft für 💰 {Format.number(a.n)}`, `Bag full, sold the weakest for 💰 {Format.number(a.n)}`), Ui.orange end,
+	quest = function(a) return `🎯 {t("Aufgabe geschafft!", "Quest done!")} +💰 {Format.number(a.n)}`, Ui.violet end,
 	upgrade = function(a) return `{Config.UpgradeById[a.id].icon} {Text.pick(Config.UpgradeById[a.id].name)} {t("verbessert", "upgraded")}`, Ui.green end,
-	gift = function(a) return `🎁 +🪙 {Format.number(a.n)}`, Ui.violet end,
+	gift = function(a) return `🎁 +💰 {Format.number(a.n)}`, Ui.violet end,
 	giftEgg = function(a) return `🎁 {a.n} × {eggName(a.e)}`, Ui.violet end,
 	rebirth = function() return t("🏡 Willkommen auf deinem neuen Hof! +50 % Münzen", "🏡 Welcome to your new farm! +50% coins"), Ui.pink end,
-	offline = function(a) return t(`Während du weg warst: +🪙 {Format.number(a.n)}`, `While you were away: +🪙 {Format.number(a.n)}`), Ui.violet end,
+	offline = function(a) return t(`Während du weg warst: +💰 {Format.number(a.n)}`, `While you were away: +💰 {Format.number(a.n)}`), Ui.violet end,
 	nosave = function() return t("Speicher nicht erreichbar, diese Runde wird nicht gespeichert", "Saving is unavailable, this session won't be saved"), Ui.red end,
 	pad = function(a)
 		if a.kind == "decor" then
 			return `✨ {Text.pick(Config.Decor[a.i].name)}! {t("+3 % Münzen", "+3% coins")}`, Ui.green
 		end
-		return if a.kind == "nest" then t("🪺 Neues Nest!", "🪺 New nest!") else t("✨ Neues Podest!", "✨ New stand!"), Ui.green
+		return if a.kind == "nest" then t("🥚 Neues Nest!", "🥚 New nest!") else t("✨ Neues Podest!", "✨ New stand!"), Ui.green
 	end,
 }
 remotes:WaitForChild("Toast").OnClientEvent:Connect(function(kind: string, args: any)

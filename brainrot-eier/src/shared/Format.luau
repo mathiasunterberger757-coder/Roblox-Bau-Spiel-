@@ -27,6 +27,18 @@ function Format.number(value: number): string
 	return text .. UNITS[unit]
 end
 
+-- Einkommen pro Sekunde: kleine Werte mit einer Nachkommastelle, sonst wirkt 1,8 wie 1
+function Format.rate(value: number): string
+	if value >= 10 then
+		return Format.number(value)
+	end
+	local text = string.format("%.1f", math.floor(value * 10 + 1e-6) / 10):gsub("%.0$", "")
+	if Text.german then
+		text = text:gsub("%.", ",")
+	end
+	return text
+end
+
 function Format.time(seconds: number): string
 	local s = math.max(0, math.ceil(seconds))
 	if s >= 3600 then

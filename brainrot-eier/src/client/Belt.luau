@@ -28,9 +28,9 @@ local function add(egg: Instance, send: (string, any?) -> ())
 	model.Parent = props
 	local gui = Yards.billboard(root, 5.7, 6, 2, 120)
 	Yards.line(gui, 0, 0.45, Text.pick(info.name), info.color:Lerp(Ui.white, 0.4))
-	local price = Yards.line(gui, 0.45, 0.55, `🪙 {Format.number(info.price)}`, Ui.yellow)
+	local price = Yards.line(gui, 0.45, 0.55, `💰 {Format.number(info.price)}`, Ui.yellow)
 	local holder = Ui.new("Attachment", { Position = Vector3.new(0, 2, 0) }, root)
-	local prompt = Yards.prompt(holder, `{t("Kaufen", "Buy")} 🪙 {Format.number(info.price)}`, Text.pick(info.name), 15, function()
+	local prompt = Yards.prompt(holder, `{t("Kaufen", "Buy")} 💰 {Format.number(info.price)}`, Text.pick(info.name), 15, function()
 		send("buy", egg.Name)
 	end)
 	views[egg.Name] = { model = model, root = root, t = egg:GetAttribute("T") :: number, e = e, price = price, prompt = prompt }

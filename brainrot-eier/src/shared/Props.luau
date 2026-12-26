@@ -260,14 +260,15 @@ end
 function Props.gate(color: Color3): Model
 	local b = Build.new("Tor", 1, nil, true)
 	for _, s in { -1, 1 } do
-		b:cyl(s * 8, 5, 0, 10, 1.5, WHITE)
-		for i = 0, 3 do
+		b:cyl(s * 8, 7.25, 0, 14.5, 1.5, WHITE)
+		for i = 0, 5 do
 			b:cyl(s * 8, 1.4 + i * 2.4, 0, 0.9, 1.56, color)
 		end
-		b:ball(s * 8, 11.2, 0, 1.9, 2.5, 1.9, color)
+		b:ball(s * 8, 15.7, 0, 1.9, 2.5, 1.9, color)
 	end
-	b:box(0, 10, 0, 15, 3.6, 0.8, color).Name = "Schild"
-	b:box(0, 10, 0, 15.6, 4.2, 0.5, WHITE)
+	-- hoch genug, dass die Kamera am Fließband darunter durchsieht
+	b:box(0, 14.5, 0, 15, 3.6, 0.8, color).Name = "Schild"
+	b:box(0, 14.5, 0, 15.6, 4.2, 0.5, WHITE)
 	return b:finish()
 end
 

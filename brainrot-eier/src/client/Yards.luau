@@ -35,7 +35,7 @@ Yards.own = nil :: Yard?
 -- Schwebeschild; Größe in Studs, damit es in der Ferne kleiner wird
 function Yards.billboard(parent: BasePart, height: number, w: number, h: number, distance: number): BillboardGui
 	return Ui.new("BillboardGui", {
-		Size = UDim2.fromScale(w, h), StudsOffsetWorldSpace = Vector3.new(0, height, 0), MaxDistance = distance, LightInfluence = 0, AlwaysOnTop = false,
+		Size = UDim2.fromScale(w, h), StudsOffsetWorldSpace = Vector3.new(0, height, 0), MaxDistance = distance, DistanceLowerLimit = 22, LightInfluence = 0, AlwaysOnTop = false,
 	}, parent)
 end
 
@@ -100,7 +100,7 @@ local function drawStand(yard: Yard, i: number)
 	local mutation = m and Config.Mutations[m]
 	Yards.line(gui, 0, 0.36, creature.name, if mutation then mutation.color else color:Lerp(Ui.white, 0.35))
 	Yards.line(gui, 0.36, 0.3, (if mutation then Text.pick(mutation.name) .. " " else "") .. string.rep("⭐", s), Ui.white)
-	Yards.line(gui, 0.66, 0.34, `🪙 {Format.number(Economy.itemIncome({ u = 0, c = c, m = m, s = s }))}/s`, Ui.yellow)
+	Yards.line(gui, 0.66, 0.34, `💰 {Format.rate(Economy.itemIncome({ u = 0, c = c, m = m, s = s }))}/s`, Ui.yellow)
 end
 
 ---------------------------------------------------------------- Nester
@@ -183,7 +183,7 @@ local function drawPads(yard: Yard)
 	local pads: { { kind: string, at: Vector3, price: number, name: string } } = {}
 	local price = Economy.nestPrice(yard.nestCount)
 	if price then
-		table.insert(pads, { kind = "nest", at = Config.nestAt(yard.nestCount + 1), price = price, name = t("🪺 Nest", "🪺 Nest") })
+		table.insert(pads, { kind = "nest", at = Config.nestAt(yard.nestCount + 1), price = price, name = t("🥚 Nest", "🥚 Nest") })
 	end
 	price = Economy.standPrice(yard.standCount)
 	if price then
@@ -205,7 +205,7 @@ local function drawPads(yard: Yard)
 		if pad.kind == "decor" then
 			Yards.line(gui, 0.34, 0.24, t("+3 % Münzen", "+3% coins"), Ui.green:Lerp(Ui.white, 0.4))
 		end
-		local label = Yards.line(gui, 0.58, 0.42, `🪙 {Format.number(pad.price)}`, Ui.yellow)
+		local label = Yards.line(gui, 0.58, 0.42, `💰 {Format.number(pad.price)}`, Ui.yellow)
 		table.insert(padLabels, { label = label, price = pad.price, top = top })
 	end
 end
@@ -275,9 +275,9 @@ local function drawSign(yard: Yard)
 	local name = f:GetAttribute("OwnerName") :: string?
 	yard.gate.Text = name or t("Freier Hof", "Free farm")
 	yard.sub.Text = if name
-		then `🪙 {Format.number(f:GetAttribute("Income") or 0)}/s   📖 {f:GetAttribute("Found") or 0}/{#Config.CreatureOrder}   🏡 {f:GetAttribute("Rebirths") or 0}`
+		then `💰 {Format.rate(f:GetAttribute("Income") or 0)}/s   📖 {f:GetAttribute("Found") or 0}/{#Config.CreatureOrder}   🏡 {f:GetAttribute("Rebirths") or 0}`
 		else ""
-	yard.bank.Text = if name then `🪙 {Format.number(f:GetAttribute("Bank") or 0)}` else ""
+	yard.bank.Text = if name then `💰 {Format.number(f:GetAttribute("Bank") or 0)}` else ""
 end
 
 local function newYard(folder: Instance): Yard
@@ -389,7 +389,7 @@ function Yards.step(dt: number, now: number, eye: Vector3)
 				local rest = math.max(0, left - (now - (nest.folder:GetAttribute("T") :: number)) * rate)
 				local egg = Config.Eggs[nest.folder:GetAttribute("Egg") :: number]
 				local ready = left <= 0;
-				(nest.bar :: Frame).Size = UDim2.fromScale(1 - rest / egg.time, 1);
+				(nest.bar :: Frame).Size = UDim2.fromScale(math.clamp(1 - rest / egg.time, 0, 1), 1);
 				(nest.text :: TextLabel).Text = if ready then t("Knack mich!", "Crack me!") else `{if rate >= 3 then "🔥 " else ""}{Format.time(rest / rate)}`
 				if nest.sparks then
 					nest.sparks.Rate = if ready then 14 elseif (nest.folder:GetAttribute("Near") or 0) > 0 then 8 else 0
