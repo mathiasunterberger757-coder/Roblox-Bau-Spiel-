@@ -71,7 +71,10 @@ end
 
 function Belt.setCoins(coins: number)
 	for _, view in views do
-		view.price.TextColor3 = if coins >= Config.Eggs[view.e].price then Ui.yellow else Color3.fromRGB(255, 130, 130)
+		local enough = coins >= Config.Eggs[view.e].price
+		view.price.TextColor3 = if enough then Ui.yellow else Color3.fromRGB(255, 130, 130)
+		-- zu teure Eier drängeln sich sonst vor das Ei, das man kaufen will
+		view.prompt.Enabled = enough and not view.fly
 	end
 end
 
